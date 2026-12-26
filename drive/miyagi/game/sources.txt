@@ -1,0 +1,13 @@
+宮城海岸 · 志津川十日町 → 石卷市北上町十三浜 釣石神社
+行車路徑與部分交叉口街景對照 https://maps.app.goo.gl/oJqUR1PqFc78Q7Z3A
+道路與路口資料 © OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright
+經 OSRM 規劃、比對後平滑取樣。加工路網資料（ODbL） ../data.json
+出典：国土地理院「地理院タイル」（標高タイル DEM5A・DEM10B、建物等）を加工して作成 https://maps.gsi.go.jp/development/
+Zanaga et al., ESA WorldCover 10 m 2021 v200, https://doi.org/10.5281/zenodo.7254221 (CC BY 4.0, resampled). © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
+宮城縣復興道路 https://www.pref.miyagi.jp/site/doboku10/gallery/319.html
+釣石神社 https://www.city.ishinomaki.lg.jp/cont/10250000/-map/001/20130225111648.html
+地表材質及引擎沿用遊戲資產，授權見 ../../jinshan/sources.txt。
+建築與地標參考資料詳見 ../detail/sources.txt。
+街景僅作參考，影像未收錄。街廓細節、路寬、標線、部分路口與地形有簡化。供遊戲使用。
+宮城近景植被沿用遊戲內 Poly Haven CC0 素材 tree_small_02、shrub_02、fern_02（https://polyhaven.com/）。
+波浪以程式計算位移與法線。泡沫範圍由遊戲地形的海平面交線產生，並非實際水深或潮汐預測。

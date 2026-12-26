@@ -1,0 +1,136 @@
+/* The old mini-map and distance readout are still updated by controls.js.
+   Keep the legacy route picker and the turn indicator in their original DOM. */
+#hud.withAtlas #mini>:is(#mapbtn,#distance){display:none}
+#hud.withAtlas #mini{width:clamp(156px,12.5vw,280px)}
+#hud.withAtlas.helmetTrial:not(.showroom)>#mini{display:block!important;top:calc(var(--inset) + 70px);bottom:auto;left:var(--inset)}
+#hud.withAtlas:has(#panels:not([hidden]))>#mini,#hud.withAtlas.helmetTrial:has(#panels:not([hidden]))>#mini,
+body.immersive #hud.withAtlas.helmetTrial>#mini{display:none!important}
+#roadPocket{width:100%;display:block;position:relative;isolation:isolate;background:radial-gradient(ellipse at 35% 25%,#204144dc,#0b171ff0 82%);border:1px solid #e0f8ed56;box-shadow:0 5px 24px #0511123b;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-radius:clamp(14px,1vw,22px);overflow:hidden}
+#roadPocket canvas{display:block;width:100%;height:auto;aspect-ratio:1.37;pointer-events:none}
+#roadPocket:hover{border-color:#ffce87}
+#roadPocket .ra-key{position:absolute;right:7px;top:7px;font:500 clamp(10px,.65vw,16px)/1.3 ui-monospace,Consolas,monospace;padding:2px 5px;border-radius:5px;background:#16323ae8;color:#e4ece9;border:1px solid #fff2}
+#roadPocket .ra-caption{position:absolute;display:flex;justify-content:space-between;gap:.4em;align-items:center;inset:auto 0 0;padding:.44em .85em;background:linear-gradient(0deg,#091820 60%,#091820af);font-size:clamp(11px,.72vw,17px);letter-spacing:0;white-space:nowrap;color:#d4eae9}
+#roadPocket .ra-caption span{overflow:hidden;text-overflow:ellipsis}
+#roadPocket .ra-caption b{font-weight:500;font-variant-numeric:tabular-nums}
+#roadPocket.ra-has-target .ra-caption b{color:#ffd085}
+body.touch #hud.withAtlas #mini{width:clamp(98px,25vw,140px)}
+body.touch #roadPocket .ra-key{display:none}
+body.touch #roadPocket .ra-caption{font-size:10px;padding:3px 6px}
+body.touch #roadPocket .ra-caption span{display:none}
+body.touch #roadPocket .ra-caption b{margin:auto}
+@media(max-width:940px) and (orientation:landscape),(max-height:540px){
+ #hud.withAtlas #mini{width:clamp(100px,14vw,140px)}
+ body.touch #hud.withAtlas #mini{width:clamp(72px,23vh,114px)}
+ body.touch #roadPocket .ra-caption{display:none}
+ #hud.withAtlas.helmetTrial:not(.showroom)>#mini{top:calc(var(--inset) + 58px)}
+ #hud.withAtlas.helmetTrial:has(#rideInfo #nextTurn:not([hidden]))>#mini{top:calc(var(--inset) + 95px)}
+}
+@media(max-width:560px){
+ #hud.withAtlas.helmetTrial:has(#rideInfo #nextTurn:not([hidden]))>#mini{top:calc(var(--inset) + 98px)}
+}
+#roadAtlas{
+ --u:clamp(14px,1.02vw,24px);--line:#bce8e21e;--cool:#89d9d1;--warm:#ffcb80;--base:#112229;
+ display:grid;grid-template-columns:clamp(265px,24vw,570px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+ grid-template-areas:"top top" "side map" "btm btm";color:#f6f5ed;letter-spacing:.01em;
+ width:min(94vw,3200px);height:90vh;height:min(90dvh,1850px);max-height:100%;margin:0;padding:0;border-radius:1.45em;overflow:hidden;
+ font:500 var(--u)/1.45 system-ui,-apple-system,"Microsoft JhengHei",sans-serif;
+ background:#101f26f7;border:1px solid #a8d4ce40;box-shadow:0 30px 90px #0007;text-shadow:none;isolation:isolate
+}
+#roadAtlas *{box-sizing:border-box}
+#roadAtlas button,#roadAtlas select,#roadAtlas input{font:inherit;color:inherit;background:transparent;cursor:pointer;min-width:0;min-height:2.7em;padding:0 .93em;border:1px solid var(--line);border-radius:.74em;gap:.53em;letter-spacing:.02em;white-space:nowrap;outline-offset:-2px;display:flex;align-items:center;justify-content:center}
+#roadAtlas button:hover:enabled,#roadAtlas select:hover{background-color:#a3ebd912;border-color:#d0eee347}
+#roadAtlas button:disabled{opacity:.41;cursor:default}
+#roadAtlas button:focus-visible,#roadAtlas select:focus-visible,#roadAtlas input:focus-visible,#ra-canvas:focus-visible{outline:2px solid var(--warm);outline-offset:-2px}
+#roadAtlas svg{width:1.3em;height:1.3em;flex-shrink:0;stroke-width:1.8}
+#roadAtlas>header,#roadAtlas>footer{display:flex;align-items:center;gap:.8em;padding:.93em 1.34em;background:#12232b}
+#roadAtlas>header{grid-area:top;font:inherit;letter-spacing:.02em;margin:0;border-bottom:1px solid var(--line)}
+#ra-title{white-space:nowrap;display:flex;align-items:center;gap:.65em;font-size:1.26em;font-weight:650;letter-spacing:.06em;margin-right:auto}
+#ra-title svg{color:var(--warm)}
+#roadAtlas #ra-close{padding:0;width:2.7em;border-radius:50%;background:#a3ebd90e}
+#roadAtlas #ra-old{font-weight:500;font-size:.93em;color:#ccdfdd;border:none}
+#ra-old kbd{border-radius:4px;padding:1px .39em;background:#ffffff0d;border:1px solid #fff2;font:500 .92em ui-monospace,Consolas,monospace}
+#roadAtlas .ra-side{display:flex;flex-direction:column;gap:.69em;grid-area:side;padding:1.09em 1em 0;background:#0e1d24;border-right:1px solid var(--line);min-height:0}
+#roadAtlas .ra-side>*{flex:none}
+#roadAtlas .ra-area{display:flex;align-items:center;gap:.43em}
+#roadAtlas select{appearance:auto;flex:1;padding:0 .42em;background:#1d333a}
+#roadAtlas select option{background:var(--base);color:white}
+#roadAtlas #ra-switch{padding:0 .62em;color:var(--warm);border-color:#ffcd853d}
+#roadAtlas .ra-search{display:flex;margin:0;font:inherit;position:relative;align-items:center;color:#a4c0bf}
+#roadAtlas .ra-search svg{position:absolute;left:.83em;pointer-events:none}
+#roadAtlas input{padding:0 .64em 0 2.65em;width:100%;user-select:text;-webkit-user-select:text;cursor:text;color:#edf2ee;touch-action:manipulation}
+#roadAtlas input::placeholder{color:#96aeae}
+#ra-count{font-variant-numeric:tabular-nums}
+#roadAtlas .ra-dest{display:flex;justify-content:space-between;align-items:center;padding:.32em .5em 0;color:#d9e7e3;font-size:.92em}
+#roadAtlas #ra-list{min-height:0;flex:auto;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#536e6f transparent;padding-right:.21em;padding-bottom:.9em}
+#roadAtlas .ra-place{font-size:.86em;letter-spacing:.07em;color:var(--cool);padding:.82em .5em .49em;border-top:1px solid var(--line)}
+#roadAtlas #ra-list button{width:100%;border-color:transparent;justify-content:start;text-align:left;min-height:3.08em;padding:.36em .56em;touch-action:pan-y;gap:.49em}
+#roadAtlas #ra-list button:hover:enabled{background:#a3ebd910}
+#roadAtlas #ra-list button[aria-pressed=true]{background:#ffca711a;color:var(--warm);border-color:#f2bb6644}
+#ra-list button svg{height:1.11em;width:1.11em;color:#91bdbe}
+#ra-list button[aria-pressed=true] svg{color:var(--warm)}
+#ra-list button span{white-space:normal}
+#ra-list small{margin-left:auto;font-size:.83em;color:#98aeaf}
+#roadAtlas .ra-main{position:relative;min-width:0;min-height:0;grid-area:map;overflow:hidden;background:radial-gradient(ellipse at 40% 20%,#214145,#112a32 60%,#0e2029 100%)}
+#ra-canvas{position:absolute;display:block;width:100%;height:100%;inset:0;touch-action:none;cursor:grab}
+#ra-canvas:active{cursor:grabbing}
+#roadAtlas .ra-tools{position:absolute;bottom:1em;right:1em;padding:.27em;display:grid;gap:.18em;background:#0c1a20eb;border:1px solid #afdedb2e;border-radius:1em;box-shadow:0 4px 16px #04090c30}
+#roadAtlas .ra-tools button{min-height:2.8em;width:2.8em;border:none;padding:0}
+#roadAtlas #ra-locate{color:var(--cool)}
+#ra-legend{position:absolute;bottom:1.25em;left:50%;transform:translateX(-50%);font-size:.89em;color:#d7e5e3;pointer-events:none;display:flex;gap:1.3em;white-space:nowrap;align-items:center;padding:.44em 1em;background:#12232be0;border:1px solid var(--line);border-radius:1.6em}
+#ra-legend span{display:flex;align-items:center;gap:.57em}
+#ra-legend span:before{content:'';display:block;width:1.66em;height:3px;border-radius:2px;background:#b4d6d5}
+#ra-legend span+span:before{background:var(--warm)}
+#roadAtlas>footer{grid-area:btm;border-top:1px solid var(--line)}
+#roadAtlas .ra-target{display:flex;gap:.8em;align-items:center;margin-right:auto;min-width:0}
+#roadAtlas .ra-target svg{color:var(--warm);width:1.6em;height:1.6em}
+#roadAtlas .ra-target div{min-width:0}
+#ra-name,#ra-status{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ra-name{font-size:1.08em}
+#ra-status{font-size:.88em;color:#a5bfbf}
+#roadAtlas #ra-guide{padding:0 .64em;border:none}
+#roadAtlas #ra-guide i{position:relative;display:inline-block;width:2.15em;height:1.25em;border-radius:1em;background:#42616a}
+#roadAtlas #ra-guide i:after{content:'';position:absolute;top:.16em;left:.16em;width:.93em;height:.93em;background:#eee;border-radius:50%}
+#roadAtlas #ra-guide[aria-checked=true] i{background:#369d92}
+#roadAtlas #ra-guide[aria-checked=true] i:after{left:1.06em;background:#f5fffc}
+#roadAtlas #ra-drive{background:var(--warm);color:#14242b;border-color:transparent;font-weight:650;padding:0 1.2em}
+#roadAtlas #ra-drive:hover{background:#ffdcab}
+@media(max-width:900px),(max-height:570px){
+ #roadAtlas{--u:13px;grid-template-columns:clamp(212px,33vw,266px) minmax(0,1fr);width:calc(100% - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)));height:calc(100% - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));border-radius:16px}
+ #roadAtlas>header,#roadAtlas>footer{padding:.5em .84em;gap:.5em}
+ #roadAtlas .ra-side{padding:.65em .67em 0;gap:.55em}
+ #roadAtlas .ra-area{gap:.3em}
+ #roadAtlas input{font-size:16px;min-height:2.35em;padding-left:2.2em}
+ #roadAtlas .ra-dest,#ra-legend,#roadAtlas #ra-drive svg{display:none}
+ #roadAtlas #ra-guide,#roadAtlas #ra-free,#roadAtlas #ra-drive{padding:0 .62em}
+ #roadAtlas #ra-list button{min-height:3.2em}
+ #roadAtlas .ra-tools{right:.62em;bottom:.62em}
+ #roadAtlas #ra-switch{padding:0 .4em}
+}
+@media(max-width:640px) and (orientation:portrait){
+ #roadAtlas{grid-template-areas:"top" "map" "side" "btm";grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(130px,1.2fr) minmax(125px,1fr) auto;width:100%;height:100%;padding:max(4px,env(safe-area-inset-top)) 0 max(4px,env(safe-area-inset-bottom));border-radius:0}
+ #roadAtlas .ra-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.81fr);grid-template-rows:auto minmax(0,1fr);padding:.62em .8em 0;gap:.45em;border-top:1px solid var(--line);border-right:0}
+ #roadAtlas #ra-list{grid-column:1/-1}
+ #roadAtlas>footer{display:grid;grid-template-columns:auto 1fr auto;gap:.47em}
+ #roadAtlas .ra-target{grid-column:1/-1;max-width:100%}
+ #roadAtlas #ra-drive,#roadAtlas #ra-free,#roadAtlas #ra-guide{min-height:3.15em}
+ #roadAtlas #ra-drive{padding:0 .95em}
+ #roadAtlas .ra-tools{display:grid;grid-template-columns:repeat(2,1fr)}
+ #roadAtlas #ra-old{padding:0 .25em}
+}
+@media(max-height:380px) and (orientation:landscape),(max-width:620px) and (orientation:landscape){
+ #roadAtlas{--u:12px;width:calc(100% - max(6px,env(safe-area-inset-left)) - max(6px,env(safe-area-inset-right)));height:calc(100% - 8px)}
+ #roadAtlas .ra-tools{grid-template-columns:repeat(2,1fr)}
+ #roadAtlas .ra-target svg{display:none}
+ #roadAtlas .ra-search input{font-size:16px;min-height:2.13em}
+}
+
+#roadAtlas #ra-focus{color:var(--warm)}
+@media(max-width:360px){
+ #roadAtlas #ra-old kbd{display:none}
+ #roadAtlas #ra-title{font-size:1.12em}
+ #roadAtlas #ra-drive{padding:0 .55em}
+ #roadAtlas .ra-side{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+}
+@media(max-height:535px){
+ #roadAtlas .ra-tools{grid-template-columns:repeat(2,1fr)}
+}

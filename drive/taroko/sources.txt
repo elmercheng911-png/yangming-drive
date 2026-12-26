@@ -1,0 +1,19 @@
+花蓮車站 → 太魯閣 → 天祥 ｜ 遊戲道路資料
+台灣省道台 9 線、台 8 線。起點國興一街，終點天祥。臺灣大地基準 TWD97 / TM2 121。
+道路、路口、橋隧、建築物輪廓、河線與部分地物 © OpenStreetMap contributors，ODbL 1.0
+https://www.openstreetmap.org/copyright
+遊戲使用經裁切、平滑、投影、插值和補高的地理資料。路線資料與衍生圖資以 ODbL 1.0 提供。
+內政部地政司（2026）全臺灣 20 公尺網格數值地形模型 DTM 資料，花蓮縣分幅
+https://data.gov.tw/dataset/178729  政府資料開放授權條款第 1 版 https://data.gov.tw/license
+調整路基、山壁、河床與橋面高程，新版恢復原壓縮山稜並平滑接合。植被、流速、水位和河寬依地形估繪。
+花蓮縣文化局 https://www.hccc.gov.tw/zh-tw/CulturalHeritage/Detail/38
+花蓮旅遊網 https://hualien.travel/zh-tw/attraction/84/
+太魯閣國家公園 https://www.taroko.gov.tw/ch/listicle/faq/367
+Google 地圖街景用於核對代表性地點的外觀。按 N 於路線選單可連至現地街景。遊戲不含 Google 全景相片。
+建築立面、樓高、局部支路及照明為模擬。公路未反映地震後即時施工或通行管制，不作實際導航使用。
+峽谷外觀參考國家公園署「燕子口」 https://www.taiwan.nps.gov.tw/home/zh-tw/topic/18332.html
+太魯閣國家公園「九曲洞步道」 https://www.taroko.gov.tw/ch/trailsAttractions/trail-list/44
+林業保育署地景資料 https://landscape.forest.gov.tw/Front/land_search/Landscape.aspx?Sn=301&id=kVsq7hIIvoI%3D
+岩層、壺穴、步道洞口、碎石和河水效果以程式重建，局部尺寸和位置為估繪。觀景點是遊戲鏡頭。
+
+新版沿台 8 轉台 14 甲至武嶺。完整來源與衍生資料請見 ../../credits.html。

@@ -1,0 +1,6 @@
+/drive/** -text
+/index.html -text
+/classic.html -text
+/credits.html -text
+/geodata.json -text
+/version.json -text

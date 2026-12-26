@@ -1,0 +1,33 @@
+北部濱海公路 ｜ 台 2 線 • 淡水關渡至宜蘭頭城
+台灣公路網另有故宮至關渡連絡段，適用下列開放資料授權。士林、北投、關渡及部分台 2 線路段依汽車主線模擬，未區分實際禁行機車、專用車道與號誌管制。
+遊戲世界以公尺為單位，沿線全長約 135.52 km。地圖為騎乘模擬而設，位置與高程經平滑，街區、號誌時相、施工與車道有簡化，不供實地導航。
+路線、路口、建物及地標 © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/asia/taiwan.html
+部分建物輪廓由 Overture Maps Foundation (2026-12-16.0 Buildings, ODbL 1.0) 提供
+https://docs.overturemaps.org/attribution/
+Qian Shi et al., A first high-quality vector data of buildings in East Asian countries based on a comprehensive large-scale mapping framework, Zenodo (2023), https://doi.org/10.5281/zenodo.8174931
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+已篩選台 2 線沿線、轉換座標、裁切、簡化與估算樓層。頭城青雲路三段騎樓另以程式模擬。
+加工路網 roads.json、track.bin 及建物輪廓 lots.json 依 ODbL 1.0 開放。路面標記以 OSM 里程樁、交通部公路局 7040 與相鄰樁號內插。
+台2線公路局路線表 https://www.thb.gov.tw/News.aspx?n=455&sms=13741
+地形由內政部 2026 年版全臺灣 20 公尺網格數值地形模型重採樣產生。TWD97 TM2 zone 121。
+https://data.gov.tw/dataset/178729
+遠景離島高程 Mapzen Terrain Tiles，詳見來源授權及標示
+https://registry.opendata.aws/terrain-tiles/
+政府資料開放授權條款 https://data.gov.tw/license
+Google 地圖街景用於人工查對沿途代表路段。遊戲沒有收錄街景影像。建物立面、標牌、植被、路寬、海浪和部分遠景依比例模擬，實際狀態可能有差異。
+材質來源與開源資產詳 ../jinshan/sources.txt 及 ../miyagi/game/sources.txt。
+北濱精修。鐵路、月台、港口、防波堤、航標及建物標註使用 OpenStreetMap，適用 ODbL 1.0。
+海軍航安通告參考 https://navy.mnd.gov.tw/Files/Others/24-72%28%E6%B0%91%29.pdf
+大溪站與人行橋 https://taipeiwalker.walkerland.com.tw/trips/view/725
+南雅奇岩 https://www.necoast-nsa.gov.tw/Attraction-Content.aspx?a=179&l=1
+大里慶雲宮及外澳建物外觀參考 https://travel.yilan.gov.tw/zh-tw/attraction/209/
+https://www.mirrormedia.mg/story/20170515fin003  https://estate.ltn.com.tw/article/7826
+南雅明隧道拱窗、消能設施、砂岩輪廓、軌道高程、店面、樓高及植栽依地形與選定全景估繪。遊戲里程以三維道路中心線計算，與公路里程樁不同。
+國土測繪中心 PHOTO2 正射影像用於辨識鼻頭港邊屋頂與南雅裸岩，遊戲未內嵌影像。
+https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/18/112161/219848
+https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/18/112164/219836
+鼻頭漁港西堤寬度採正射影像估算，福靈宮平台高度依相鄰地形推估。
+https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/20/448643/879391
+https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/19/224321/439695

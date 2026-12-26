@@ -1,0 +1,22 @@
+#freightChoice{border-radius:15px;max-width:95%;flex-wrap:wrap;justify-content:center}
+#freightChoice button{padding:0 10px;font-size:13px}
+body.visiting #hud,body.visiting #roadPocket,body.visiting #hitch{visibility:hidden!important}
+#houseTour,#residence{font:500 15px/1.4 system-ui;color:#f4f2e9;z-index:2000;position:fixed}
+#houseTour{inset:0;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;padding:24px;gap:9px;user-select:none}
+#houseTour header,#residence,#houseTour nav,#houseTour div{background:#0a1826e6;backdrop-filter:blur(18px);border:1px solid #b9deeb44;padding:6px 10px;border-radius:18px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 5px 19px #08142124}
+#houseTour header{position:absolute;left:26px;top:20px;padding:13px 19px;gap:14px}
+#houseTour small{letter-spacing:.19em;font-size:10px;color:#ffcf8b}
+#houseTour span{font-size:12px;color:#8ce0c9}
+#houseTour button,#residence{color:#fff;height:auto;width:auto;min-height:0;padding:9px 14px;border:0;border-radius:12px;font-weight:600;background-color:#142331de;cursor:pointer}
+#houseTour button:hover,#houseTour [aria-pressed=true]{background:#f4d097;color:#152b35}
+#residence{right:24px;top:31%;border:1px solid #ffffff55;color:#ffe0aa}
+#residence:disabled{opacity:.54;font-size:12px;cursor:default}
+body.visiting *,#residence{cursor:auto!important}body.visiting button,#residence{cursor:pointer!important}
+#houseTour[hidden],#residence[hidden],#houseTour button[hidden]{display:none!important}
+@media(max-width:800px),(max-height:500px){#freightChoice button{padding:3px 6px;font-size:11px}#houseTour{padding:8px}#houseTour header{top:5px;left:5px;font-size:13px}#houseTour button,#residence{font-size:12px;padding:6px}#residence{top:25%;right:8px}}#houseTour.minimal>*{visibility:hidden;pointer-events:none}
+#houseTour aside[hidden]{display:none!important}
+#houseTour aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:5px;background:#0a1826e6;border-radius:13px}
+#houseTour aside span{padding:0 7px;font-size:13px}
+#houseTour aside button{touch-action:none}
+#houseTour nav button:hover{background:#e7c081}
+@media (max-height:520px){#houseTour aside{position:absolute;left:3%;bottom:31%}#houseTour aside span{display:none}}

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta name="release" content="ridge-20261226-01"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="選一台車，從故宮經陽明山騎到金山老街。支援鍵盤、觸控與手把，可切換天氣、時間和駕駛視角。">
+<meta property="og:title" content="陽明山騎行｜故宮到金山老街">
+<meta property="og:description" content="沿陽金公路兜風，從日出騎到夜晚。選車後直接上路，手機和電腦都能玩。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://elmercheng911-png.github.io/yangming-drive/ridge.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<title>自由探索 · 全路網駕駛</title>
+<link rel="icon" type="image/png" href="./ride-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./ride-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#111510">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="陽明山騎行">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+
+<script src="vendor/suncalc.js"></script>
+<link rel="stylesheet" href="./miyagi/game/region.css">
+<script>
+const regionChoice=new URLSearchParams(location.search).get('area');
+document.documentElement.dataset.region=['island','danda','taroko','miyagi','tpe','coast'].includes(regionChoice)?regionChoice:'taiwan';
+globalThis.palaceStudy=true;globalThis.freeWorld=true;
+globalThis.cineKm=['coast','taiwan','tpe'].includes(document.documentElement.dataset.region)&&new URLSearchParams(location.search).get('rtx')==='1';globalThis.cineActive=globalThis.cineKm;globalThis.cineStart=0;
+</script><link rel="stylesheet" href="./garage/home.css"><style>
+  .source-row{margin:10px 0;display:flex;gap:16px;flex-wrap:wrap;font-size:13px;line-height:1.6}
+  #bikeShelf .source-row{gap:5px;flex-wrap:nowrap;justify-content:space-between;font-size:clamp(11px,.87vw,13px);margin:3px 0 7px;line-height:1.8}
+  #bikeShelf .source-row a{white-space:nowrap}
+  @media(max-width:720px),(max-height:480px){#bikeShelf .source-row{letter-spacing:-.15px;margin:0;font-size:11px}#bikeShelf .source-row a:last-child{display:none}}
+  .source-row a{color:#f6d399;text-decoration:underline;text-underline-offset:3px}
+  #loader .source-row{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));z-index:10;justify-content:center;max-width:95%;font-size:12px}
+  </style></head><body>
+<canvas id="world"></canvas>
+<div id="hud">
+ <button hidden id="hitch" type="button" title="停穩後按 U 或手把 L1 拆掛，倒車對準即可接回">
+  <svg viewBox="0 0 32 23" aria-hidden="true"><path d="M2 3H30V15H2ZM7 15V20H5M8 6V12M12 6V12M16 6V12M20 6V12M24 6V12"/><circle cx="18" cy="18" r="2.3"/><circle cx="25" cy="18" r="2.3"/></svg>
+  <span>拆卸拖車</span><kbd>U</kbd>
+ </button>
+ <button id="place" title="切換路線與出發地" data-panel="route">
+  <span class="kicker"><i></i> YANGMINGSHAN <small>路線</small></span>
+  <span class="title"><span class="mountain"></span><strong id="area">故宮</strong> <b data-icon="down"></b></span>
+  <span id="road"><svg viewBox="0 0 34 30"><path d="M2 4Q17 -1 32 4Q33 21 17 28Q1 21 2 4Z"/><text x="17" y="18">2甲</text></svg><span id="street">竹子湖路</span><em></em><span id="altitude"></span></span>
+ </button>
+ <div id="actions">
+  <span id="fps"></span>
+  <button id="vehiclebtn" class="pill" title="選擇車種 V" data-panel="garage" aria-haspopup="dialog" aria-controls="garage">
+   <b data-icon="car"></b>車種 <span>GT</span>
+  </button>
+  <button id="viewname" class="pill" title="切換視角 C"><b data-icon="camera"></b><span></span></button>
+  <button id="appHint" class="pill" data-panel="installGuide" hidden>如何隱藏網址列？</button>
+  <button id="fullscreen" class="pill" title="全螢幕" aria-pressed="false"><b data-icon="expand"></b><span>全螢幕</span></button>
+  <button class="round" id="lamp" title="車燈 L" data-icon="light"></button>
+  <button class="round" id="settings" title="駕駛設定" data-panel="options" data-icon="settings"></button>
+ </div>
+ <div id="mini">
+  <div id="nextTurn" hidden></div>
+  <button id="mapbtn" title="展開地圖" data-panel="route"><canvas id="map" width="440" height="440"></canvas></button>
+  <div id="distance"><b data-icon="flag"></b><span></span></div>
+ </div>
+ <button id="cruise" class="pill" title="自動駕駛 P"><b data-icon="play"></b><span>自動駕駛</span></button>
+ <div id="dials">
+  <svg id="gauge" viewBox="0 0 200 158"><g id="ticks"></g><path id="arc"/></svg>
+  <span id="number">0</span><div class="unit"><span id="gear">D</span> km/h</div>
+
+ </div>
+ <section id="ctrl">
+  <div id="keys"><span>W A S D</span> 駕駛　 <span>Space</span> <i id="stopKey">手煞車</i>　 <span>C</span> 視角　 <span>R</span> 回到路上　 <span>P</span> 自動駕駛</div>
+  <div class="bar">
+   <button id="play" title="播放或暫停時間"></button>
+   <button id="clock" title="台北時間" data-panel="weather"><small>時間</small><span></span></button>
+   <div id="scale"><input type="range" title="時間" aria-label="時間" min="0" max="1439" step="1" id="hour"><div><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
+   <button id="rate" title="時間倍率"></button>
+   <button id="now" title="回到現在" data-icon="now"></button><em></em>
+   <button id="weatherbtn" data-panel="weather"><small>氣候</small><b id="weathericon"></b><span id="condition"></span><b data-icon="up"></b></button>
+  </div>
+  <div id="readout"></div>
+ </section>
+ <div id="touch">
+  <div id="wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="47"/><path d="M14 51Q60 40 106 51M16 64Q52 67 52 106M104 64Q68 67 68 106"/><circle cx="60" cy="60" r="12"/><path d="M60 12V20"/></svg></div>
+  <button type="button" id="gas">油門</button><button type="button" id="brake">煞車</button><button type="button" id="hand">手煞</button>
+  <button type="button" id="return" class="round" title="回到路上" aria-label="回到路上" data-icon="reset"></button>
+ </div>
+ <div id="quick">
+  <button id="clockbtn" class="pill" data-panel="weather"><b data-icon="clock"></b>時間 <span></span></button>
+  <button id="climatebtn" class="pill" data-panel="weather"><b></b>氣候 <span><span id="quickLabel"></span><small id="quickLive"></small></span></button>
+ </div>
+ <div id="toast" hidden></div>
+ <div id="offline"></div>
+ <div id="panels" hidden>
+  <aside id="installGuide" hidden role="dialog" aria-labelledby="installTitle">
+   <header><span id="installTitle">隱藏瀏覽器工具列</span><button class="close" data-icon="x" title="關閉"></button></header>
+   <ol>
+    <li>在 Chrome 或 Safari 點 <strong>分享</strong>，再選 <strong>加入主畫面</strong>。</li>
+    <li>若看到 <strong>打開為網頁 App</strong>，請保持開啟，再點 <strong>加入</strong>。</li>
+    <li>回到主畫面，點 <strong>陽明山騎行</strong> 圖示開啟遊戲。</li>
+   </ol>
+   <button class="major close">繼續駕駛</button>
+  </aside>
+  <aside id="route" hidden>
+   <header><span id="routeTitle">故宮 → 金山老街</span> <button class="close" data-icon="x" title="關閉"></button></header>
+   <div id="itinerary"></div>
+   <div id="guidance"><div class="regionSwitch" role="group" aria-label="行駛地區">
+ <button data-region="taiwan">台灣<span>陽明山</span></button>
+ <button data-region="coast">台灣<span>北濱公路</span></button>
+ <button data-region="island">台灣<span>環島山線</span></button>
+ <button data-region="tpe">台灣<span>士林關渡</span></button>
+ <button data-region="taroko">台灣<span>太魯閣</span></button>
+ <button data-region="danda">台灣<span>丹大林道</span></button>
+ <button data-region="miyagi">日本<span>宮城海岸</span></button></div><div class="choices" id="trails" role="group" aria-label="金山行車路線" hidden></div>
+      <canvas id="atlas" width="680" height="530"></canvas></div>
+   <section id="through"><strong id="rideNetwork"></strong>
+ <div id="tripChoices">
+ <button data-trip="east">故宮經金山到頭城</button>
+ <button data-trip="direct">故宮經關渡到頭城</button>
+ <button data-trip="loop">關渡・金山・故宮環線</button>
+ <button data-trip="climb">淡水經金山上陽明山</button>
+ </div><small>點選即自動出發，踩油門或煞車可接手。跨區時保留車輛和時間。</small>
+ </section><div id="marketNote"  hidden>從「小油坑下文大」選 05 可過橋經中山樓口下山。選「經中山樓」從文大上山往金山。僅供模擬。</div>
+   <label>出發地</label><div id="starts"></div>
+   <button id="tour" class="major"></button>
+   <a id="streetView" target="_blank" rel="noopener noreferrer" hidden></a>
+   <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://data.gov.tw/dataset/178729" target="_blank" rel="noopener">內政部地政司 2026 DTM</a> · 內政部國土測繪中心航照 · © Overture Maps Foundation / <a href="https://doi.org/10.5281/zenodo.8174931" target="_blank" rel="noopener">East Asian Buildings</a></p>
+  </aside>
+  <aside id="garage" hidden role="dialog" aria-labelledby="garageTitle">
+   <div id="bikeStage">
+    <div class="studioTitle">
+     <span id="maker"></span><h2 id="machine"></h2><div id="measure"></div><div id="padHelp"></div>
+    </div>
+    <section id="truckPaint" aria-label="車身漆色" hidden>
+     <div class="finish-heading"><span>車身漆色</span><output aria-live="polite"></output></div>
+     <div class="finish-row"><label title="自訂漆色"><input type="color" aria-label="自訂漆色" value="#86152b"></label></div>
+    </section>
+    <div id="spin" aria-label="拖曳旋轉模型" title="拖曳旋轉模型"></div>
+    <div class="stageFooter">
+     <div hidden id="freightChoice" role="group" aria-label="出發配置">
+       <button type="button">單車頭</button><button type="button">40 呎貨櫃</button><button type="button">海濱玻璃宅</button><button type="button">星際科技宅</button>
+     </div>
+     <div id="poses"><button>騎乘</button><button>停車</button><button>只看車</button></div>
+     <div id="riderChoice" role="group" aria-label="騎士">
+       <button data-suit="male" aria-label="男騎士">男騎士</button><button data-suit="female" aria-label="女騎士">女騎士</button>
+      </div>
+      <button id="profileView" title="切換左右側面"><svg viewBox="0 0 24 24"><path d="M18 7c3 1 4 2.6 4 4.6C22 15 17.4 17 12 17S2 15 2 11.6C2 9.2 5 7 10 6m-3-3 4 3-4 3"/></svg>側面</button>
+    </div>
+   </div>
+   <div id="bikeShelf">
+    <header><span id="garageTitle">選擇車款 <small>22</small></span><button class="close" data-icon="x" title="關閉"></button></header>
+    <div class="regionSwitch" role="group" aria-label="行駛地區">
+ <button data-region="taiwan">台灣<span>陽明山</span></button>
+ <button data-region="coast">台灣<span>北濱公路</span></button>
+ <button data-region="island">台灣<span>環島山線</span></button>
+ <button data-region="tpe">台灣<span>士林關渡</span></button>
+ <button data-region="taroko">台灣<span>太魯閣</span></button>
+ <button data-region="danda">台灣<span>丹大林道</span></button>
+ <button data-region="miyagi">日本<span>宮城海岸</span></button></div><div class="source-row"><a href="../">出發地選單</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="../credits.html" target="_blank" rel="noopener">圖資與授權</a></div><div id="vehicles">
+    <button data-id="cb200x">
+     <svg viewBox="0 0 112 56" aria-hidden="true">
+      <g class="tyres"><circle cx="29" cy="41.5" r="9.7"/><circle cx="82" cy="41.5" r="9.6"/></g>
+      <g fill="#2d323b" stroke="#b7b8b7" stroke-width="1.1"><circle cx="29" cy="41.5" r="5.3"/><circle cx="82" cy="41.5" r="5.6"/></g>
+      <path fill="#181b20" d="M14 35L21 23L21 20L49 25L55 21L68 29L63 45L48 45L29 43L29 40L44 38L36 26L22 25Z"/>
+      <path fill="none" stroke="#d9a142" stroke-width="2.4" d="M82 42L73 20"/>
+      <path fill="#294277" d="M20 17L37 20L42 26L54 23L50 19Q57 10 64 13L71 14L74 10L82 22L68 26L58 22L45 29L38 28Z"/>
+      <path fill="#76797d" d="M44 25L53 26L63 22L52 34Z M66 18L78 21L69 33L66 32Z M34 36L45 42L47 46L36 44L32 39Z"/>
+      <path fill="#131720" d="M21 17L35 17L39 20L52 20L54 23L48 25L38 22L29 19Z M71 5L75 4L80 16L74 13Z"/>
+      <path fill="#50c0ee" d="M59 15L61 15L66 23Z M74 14L80 18L80 19Z"/>
+      <path fill="#fafcff" d="M61 15L72 16L65 17L67 22Z M77 14L81 16L82 20Z"/>
+      <path stroke="#c0c1bc" d="M54 34H62M54 36H61M63 14L66 11L66 3"/>
+      <path stroke="#2a303b" stroke-width="2" d="M65 2V6M62 10L72 11M78 31Q83 28 88 32"/>
+     </svg>
+     <span>CB200X<small>金屬藍 · 單缸五速</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="mt800">
+     <svg viewBox="0 0 112 56" aria-hidden="true">
+      <g class="tyres"><circle cx="30" cy="42" r="8.4"/><circle cx="83" cy="41" r="9.2"/></g>
+      <g fill="#474b46" stroke="#dda849" stroke-width="1.6"><circle cx="30" cy="42" r="7"/><circle cx="83" cy="41" r="7.7"/></g>
+      <g fill="none" stroke="#dddeda" stroke-width="1.2"><circle cx="30" cy="42" r="4.3"/><circle cx="83" cy="41" r="5.5"/></g>
+      <path fill="#171b1c" d="M18 24L22 20L44 21L53 23L62 14L79 16L83 42L79 40L72 23L67 44L50 45L49 41L29 43L30 40L48 37L36 26L23 23L19 30Z"/>
+      <path fill="#697b42" d="M36 22L48 25L51 22Q56 12 62 12L69 14L77 16L82 21L70 26L64 22L47 31Z"/>
+      <path fill="#9ba87d" d="M59 18L65 14L81 19L73 28L67 22L63 23Z"/>
+      <path fill="#989b9a" d="M52 40L55 32L62 26L65 33L61 40Z M25 25L42 33L38 36L24 30Z M17 15L31 16L40 21L29 18L18 17Z"/>
+      <path fill="#c8dce3" fill-opacity=".7" d="M73 2L75 1L80 16L76 13Z"/>
+      <path fill="none" stroke="#d3d6c8" stroke-width="1.6" d="M66 23L72 19L80 20M78 16L80 18M27 26L34 33L41 34"/>
+      <path stroke="#151919" stroke-width="2.2" d="M31 17L37 18L42 22L50 23M62 10L70 10M65 10L65 4M75 32Q81 27 87 31"/>
+     </svg>
+     <span>800MT Touring<small>軍綠 · 雙缸六速</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="r18">
+     <svg viewBox="0 0 116 56" aria-hidden="true">
+      <g fill="#211f1f" stroke="#090908" stroke-width="5"><circle cx="19" cy="37" r="12"/><circle cx="97" cy="37" r="12.8"/></g>
+      <g fill="#514f4d" stroke="#d4d0cb" stroke-width="1.45"><circle cx="19" cy="37" r="8.3"/><circle cx="97" cy="37" r="9.4"/></g>
+      <path d="M5 32Q17 11 35 28L45 39 66 40 79 11 93 29Q82 22 78 36L69 22 58 28 45 29 22 22 13 25Z" fill="#101216" stroke="#d5d0c9"/>
+      <path d="M19 37L54 35M96 37 78 7 67 4" stroke="#b0a99d" fill="none" stroke-width="4"/>
+      <path d="M48 19Q54 9 70 11L76 15Q75 22 59 22L45 20Z" fill="#111318" stroke="#eee9df"/>
+      <path d="M23 20Q35 25 47 20L46 24 28 24Z" fill="#100e0f"/>
+      <path d="M8 39L35 41 65 40Q77 39 67 30" stroke="#e0d9cd" stroke-width="3" fill="none"/>
+      <rect x="52" y="24" width="18" height="11" rx="4" fill="#565755" stroke="#c7c4bd" stroke-width="2"/>
+      <path d="M54 27H68M54 30H68M54 33H68" stroke="#eee"/>
+      <circle cx="85" cy="13" r="4.2" stroke="#c5bfaf" fill="#efe4bc"/>
+     </svg><span>R 18<small>巡航車 · 水平對臥雙缸</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="meteor350">
+     <svg viewBox="0 0 116 56" aria-hidden="true">
+      <g fill="#16181a" stroke="#070a0b" stroke-width="6"><circle cx="21" cy="38" r="12"/><circle cx="93" cy="38" r="11"/></g>
+      <g stroke="#dfaa33" stroke-width="1" fill="none"><circle cx="21" cy="38" r="9.5"/><circle cx="93" cy="38" r="8.7"/></g>
+      <g stroke="#717677" stroke-width="1.2" fill="none"><path d="M21 38l8.0 0.0"/><path d="M21 38l5.7 5.7"/><path d="M21 38l0.0 8.0"/><path d="M21 38l-5.7 5.7"/><path d="M21 38l-8.0 0.0"/><path d="M21 38l-5.7 -5.7"/><path d="M21 38l-0.0 -8.0"/><path d="M21 38l5.7 -5.7"/><path d="M93 38l8.0 0.0"/><path d="M93 38l5.7 5.7"/><path d="M93 38l0.0 8.0"/><path d="M93 38l-5.7 5.7"/><path d="M93 38l-8.0 0.0"/><path d="M93 38l-5.7 -5.7"/><path d="M93 38l-0.0 -8.0"/><path d="M93 38l5.7 -5.7"/></g>
+      <path fill="#171819" stroke="#88867d" d="M32 17L46 42H78L94 37L81 17L59 20Z"/>
+      <path d="M21 38L36 10L41 8M81 22L93 38L62 37" stroke="#2b2b28" stroke-width="3" fill="none"/>
+      <path stroke="#252621" stroke-width="4" fill="none" d="M8 29Q22 16 32 29M58 19Q69 25 81 17L96 18M78 26Q96 12 108 33"/>
+      <path d="M54 40L94 34" stroke="#333534" stroke-width="5.2"/>
+      <path fill="#dda116" d="M35 16Q38 6 53 11L64 17Q62 23 44 22Q35 22 35 16Z"/><path fill="#ffcf45" d="M36 17Q40 9 50 13L60 17L52 19L39 19Z"/>
+      <path stroke="#171b19" fill="none" stroke-width="1.8" d="M33 13L28 3M32 12L46 5"/>
+      <path stroke="#b5b5b2" stroke-width="1.1" d="M43 25H54M44 28H55M45 31H56"/><circle fill="#eae0bb" cx="30" cy="15" r="4"/>
+      <circle fill="#989a98" cx="55" cy="36" r="5.3"/><circle fill="#4e5351" cx="55" cy="36" r="3.9"/><circle fill="#d24023" cx="104" cy="23" r="2"/>
+     </svg>
+     <span>Meteor 350<small>巡航車 · 單缸五速</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="super650">
+     <svg viewBox="0 0 116 56" aria-hidden="true">
+      <g fill="#16181a" stroke="#070a0b" stroke-width="6"><circle cx="21" cy="38" r="12"/><circle cx="93" cy="38" r="11"/></g>
+      <g stroke="#c3c4bb" stroke-width="1" fill="none"><circle cx="21" cy="38" r="9.5"/><circle cx="93" cy="38" r="8.7"/></g>
+      <g stroke="#717677" stroke-width="1.2" fill="none"><path d="M21 38l8.0 0.0"/><path d="M21 38l5.7 5.7"/><path d="M21 38l0.0 8.0"/><path d="M21 38l-5.7 5.7"/><path d="M21 38l-8.0 0.0"/><path d="M21 38l-5.7 -5.7"/><path d="M21 38l-0.0 -8.0"/><path d="M21 38l5.7 -5.7"/><path d="M93 38l8.0 0.0"/><path d="M93 38l5.7 5.7"/><path d="M93 38l0.0 8.0"/><path d="M93 38l-5.7 5.7"/><path d="M93 38l-8.0 0.0"/><path d="M93 38l-5.7 -5.7"/><path d="M93 38l-0.0 -8.0"/><path d="M93 38l5.7 -5.7"/></g>
+      <path fill="#171819" stroke="#88867d" d="M32 17L46 42H78L94 37L81 17L59 20Z"/>
+      <path d="M21 38L36 10L41 8M81 22L93 38L62 37" stroke="#d7d2c9" stroke-width="3" fill="none"/>
+      <path stroke="#252621" stroke-width="4" fill="none" d="M8 29Q22 16 32 29M58 19Q69 25 81 17L96 18M78 26Q96 12 108 33"/>
+      <path d="M54 40L100 36" stroke="#f3ede2" stroke-width="5.2"/>
+      <path fill="#185641" d="M35 16Q38 6 53 11L64 17Q62 23 44 22Q35 22 35 16Z"/><path fill="#eee2bb" d="M36 17Q40 9 50 13L60 17L52 19L39 19Z"/>
+      <path stroke="#171b19" fill="none" stroke-width="1.8" d="M33 13L28 3M32 12L46 5"/>
+      <path stroke="#b5b5b2" stroke-width="1.1" d="M43 25H54M44 28H55M45 31H56"/><circle fill="#eae0bb" cx="30" cy="15" r="4"/>
+      <circle fill="#989a98" cx="55" cy="36" r="5.3"/><circle fill="#4e5351" cx="55" cy="36" r="3.9"/><circle fill="#d24023" cx="104" cy="23" r="2"/>
+     </svg>
+     <span>Super Meteor 650<small>巡航車 · 雙缸六速</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="cb350">
+     <svg viewBox="0 0 112 48" aria-hidden="true">
+      <g class="tyres"><circle cx="27" cy="32" r="10"/><circle cx="84" cy="32" r="10"/></g>
+      <g fill="none" stroke="#d3d1c7" stroke-width="2"><path d="M27 32L38 6L46 5M35 13L46 34H84L70 18M36 13L62 21L52 33M34 12L30 4"/><path d="M46 22L52 32L60 22Z" stroke-width="5"/></g>
+      <path fill="#bc3138" d="M36 15Q39 6 51 10L62 16L56 21H41Z"/><path fill="#f4d998" d="M37 15Q40 9 53 13L48 15Z"/>
+      <path d="M61 17Q71 19 87 15" fill="none" stroke="#87644a" stroke-width="5"/><path d="M56 35L90 30" stroke="#deded9" stroke-width="4"/>
+      <circle fill="#fff1c5" cx="31" cy="13" r="4"/><circle fill="#c33c27" cx="91" cy="17" r="3"/>
+     </svg>
+     <span>CB350<small>復古街車 · 單缸五速</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="benelli">
+     <svg viewBox="0 0 112 48" aria-hidden="true">
+      <g class="tyres"><circle cx="24" cy="32" r="11"/><circle cx="86" cy="32" r="10.5"/></g>
+      <g stroke="#cccac4" stroke-width=".9"><path d="M15 32H33M24 23V41M18 26L30 38M18 38L30 26M77 32H95M86 23V41M80 26L92 38M80 38L92 26"/></g>
+      <path stroke="#ebe5d5" stroke-width="2.1" d="M12 25Q25 10 38 29M24 32L36 5L43 4M33 13L45 34H86L73 17M71 20Q94 10 100 31"/>
+      <path fill="#181a1a" d="M39 18H76L69 29H59L55 36H44Z"/>
+      <path fill="#deddd5" d="M35 15Q37 3 56 12L63 17Q61 21 44 20Q35 20 35 15Z"/>
+      <circle fill="#455348" cx="42" cy="14" r="3.3"/><path fill="#252527" d="M47 16Q48 11 58 16L57 18H47Z"/>
+      <path stroke="#acaeab" stroke-width="1.3" d="M43 22H53M44 25H54M45 28H55"/>
+      <path stroke="#453b32" stroke-width="4.6" d="M61 15H74M78 15H89"/><path stroke="#e2e1da" stroke-width="3.5" d="M50 36L98 33"/>
+      <circle fill="#fff0c5" cx="28" cy="12" r="4.5"/><circle fill="#e35135" cx="96" cy="18" r="3"/>
+     </svg>
+     <span>Imperiale 400<small>義式復古 · 極速 130 km/h</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="x350">
+     <svg viewBox="0 0 112 50" aria-hidden="true">
+      <g class="tyres"><circle cx="21" cy="35" r="10"/><circle cx="88" cy="35.5" r="9.5"/></g>
+      <path d="M21 35L33 9L43 10M34 8L29 3M88 35L64 32M65 20L83 37" stroke="#a4acaf" fill="none" stroke-width="3"/>
+      <path fill="#25292b" d="M14 22L27 9L40 13L48 23L62 21L70 16L97 13L100 20L78 26L66 38L35 37L29 24Z"/>
+      <path fill="#c1b199" d="M12 19L25 10L39 15L48 28L59 27L74 19L100 15L95 22L76 26L59 35L37 34L31 22L20 20Z"/>
+      <path d="M18 13L33 1L29 11Z" fill="#879fae"/><path d="M14 18L26 17L22 20Z" fill="#ecf8ff"/>
+      <path d="M37 18L47 22L53 29L44 26ZM59 31L73 22L88 20L74 24L66 30Z" fill="#53524d"/>
+      <path d="M68 34L95 26L101 32L74 39Z" fill="#b4b9ba" stroke="#34383b" stroke-width="1.2"/><path d="M95 17L105 15L97 20Z" fill="#ea4930"/>
+     </svg>
+     <span>Xciting X350<small>2025 · 霧棕金 · CVT</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="gogoro"><svg viewBox="0 0 112 50" aria-hidden="true"><g class="tyres"><circle cx="21" cy="36" r="9.4"/><circle cx="88" cy="36" r="9.4"/></g><path fill="#272925" d="M12 26L23 10L41 11L31 36L75 36L93 29L96 16L61 16L56 29L34 30L40 11L32 4Z"/><path fill="#36c4b8" d="M10 27Q13 22 21 21L29 10Q44 12 37 18L33 32H55L62 20H99V27L84 29L54 36H28L27 27Q17 24 10 27"/><path d="M32 8L24 2M43 10L31 9M93 18L98 15" stroke="#cacccc" stroke-width="2" fill="none"/></svg><span>2 Plus<small>電動速克達</small></span><b data-icon="check"></b></button>
+    <button data-id="scania">
+     <svg viewBox="0 0 112 50" aria-hidden="true">
+      <path fill="#282d30" d="M23 29H94V39H18ZM62 25H86V29H62Z"/>
+      <path fill="#91293c" d="M15 35V16L19 6Q20 3 26 3H44L49 6V28H45L43 37H35L31 30H24L21 36Z"/>
+      <path fill="#b7374f" d="M19 6H41L45 9H18ZM16 20H46V26H16Z"/>
+      <path fill="#24303a" d="M19 10H33V20L18 18ZM36 10H41V18H36Z"/>
+      <path fill="#455a69" d="M20 11H29L21 17H19Z"/>
+      <path stroke="#16181c" stroke-width="2" d="M16 22V29M18 12L14 14V19M45 11V26M36 23H39"/>
+      <path fill="#8a2435" d="M41 30H68V38H41Z"/>
+      <path fill="#c9c6be" d="M44 32H65V34H44ZM37 32H41V37H37Z"/>
+      <path fill="#fff4ca" d="M15 30H20V33H15Z"/>
+      <path fill="#b72e38" d="M92 33H96V36H92Z"/>
+      <g class="tyres"><circle cx="28" cy="37" r="7.5"/><circle cx="79" cy="37" r="7.5"/></g>
+      <g fill="#c2c4c5"><circle cx="28" cy="37" r="3"/><circle cx="79" cy="37" r="3"/></g>
+     </svg>
+     <span>770 S V8<small>Highline · 4×2 牽引車</small></span><b data-icon="check"></b>
+    </button>
+<button data-id="fh16">
+     <svg viewBox="0 0 112 50" aria-hidden="true">
+      <path fill="#282d30" d="M23 29H94V39H18ZM62 25H86V29H62Z"/>
+      <path fill="#133764" d="M12 35L14 16L21 6Q20 3 26 3H44L49 6V28H45L43 37H35L31 30H24L21 36Z"/>
+      <path fill="#275990" d="M19 6H41L45 9H18ZM16 20H46V26H16Z"/>
+      <path fill="#24303a" d="M19 10H33V20L18 18ZM36 10H41V18H36Z"/>
+      <path fill="#455a69" d="M20 11H29L21 17H19Z"/>
+      <path stroke="#16181c" stroke-width="2" d="M16 22V29M18 12L14 14V19M45 11V26M36 23H39"/>
+      <path fill="#143c73" d="M41 30H68V38H41Z"/>
+      <path fill="#c9c6be" d="M44 32H65V34H44ZM37 32H41V37H37Z"/>
+      <path fill="#fff4ca" d="M15 30H20V33H15Z"/>
+      <path fill="#b72e38" d="M92 33H96V36H92Z"/>
+      <g class="tyres"><circle cx="28" cy="37" r="7.5"/><circle cx="87" cy="37" r="7.5"/></g>
+      <g fill="#c2c4c5"><circle cx="28" cy="37" r="3"/><circle cx="87" cy="37" r="3"/></g>
+     <circle cx="69" cy="37" r="7.5" fill="#151b22"/><circle cx="69" cy="37" r="3.3" fill="#d3d7d8"/></svg>
+     <span>FH16 Aero 780<small>Volvo · 6×4</small></span><b data-icon="check"></b>
+    </button>
+<button data-id="actros">
+     <svg viewBox="0 0 112 50" aria-hidden="true">
+      <path fill="#282d30" d="M23 29H94V39H18ZM62 25H86V29H62Z"/>
+      <path fill="#89959e" d="M14 35V14L18 5Q20 3 26 3H44L49 6V28H45L43 37H35L31 30H24L21 36Z"/>
+      <path fill="#d8dfe6" d="M19 6H41L45 9H18ZM16 20H46V26H16Z"/>
+      <path fill="#24303a" d="M19 10H33V20L18 18ZM36 10H41V18H36Z"/>
+      <path fill="#455a69" d="M20 11H29L21 17H19Z"/>
+      <path stroke="#16181c" stroke-width="2" d="M16 22V29M18 12L14 14V19M45 11V26M36 23H39"/>
+      <path fill="#697985" d="M41 30H68V38H41Z"/>
+      <path fill="#c9c6be" d="M44 32H65V34H44ZM37 32H41V37H37Z"/>
+      <path fill="#fff4ca" d="M15 30H20V33H15Z"/>
+      <path fill="#b72e38" d="M92 33H96V36H92Z"/>
+      <g class="tyres"><circle cx="28" cy="37" r="7.5"/><circle cx="79" cy="37" r="7.5"/></g>
+      <g fill="#c2c4c5"><circle cx="28" cy="37" r="3"/><circle cx="79" cy="37" r="3"/></g>
+     </svg>
+     <span>Actros L<small>ProCabin Giga · 4×2</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="tesla"><svg viewBox="0 0 112 50" aria-hidden="true"><path fill="#eeefec" d="M2 35L5 25L29 16Q48 -2 83 12L100 18L107 25L108 34L101 38H9Z"/><path fill="#27383e" d="M33 16Q54 1 86 15L96 19L31 19Z"/><path d="M61 9L59 20M9 36H100" stroke="#151819" stroke-width="3"/><path fill="#b13f3a" d="M91 20H103L105 24H98Z"/><g class="tyres"><circle cx="22" cy="35" r="8"/><circle cx="87" cy="35" r="8"/></g></svg><span>Model Y<small>純電休旅</small></span><b data-icon="check"></b></button>
+    <button data-id="porsche"><svg viewBox="0 0 112 50" aria-hidden="true"><path fill="#3885bf" d="M2 37L5 29Q9 23 22 22L34 20Q54 4 69 11L100 22H106L108 36Z"/><path fill="#1e3039" d="M38 20Q58 2 85 21L62 21L64 12L61 12L60 21Z"/><path fill="#f6f4de" d="M6 29Q13 18 17 24L11 29Z"/><path d="M95 26H108" stroke="#e0382d" stroke-width="3"/><g class="tyres"><circle cx="22" cy="35" r="8"/><circle cx="87" cy="35" r="8"/></g></svg><span>911 Carrera<small>992 · 水平對臥六缸</small></span><b data-icon="check"></b></button>
+    <button data-id="gtr"><svg viewBox="0 0 112 50" aria-hidden="true"><path fill="#bc3836" d="M3 37L6 23L33 18L50 8L73 9L91 18H106L109 37Z"/><path fill="#232729" d="M36 18L51 10H70L84 19H70L66 11L65 19Z"/><path d="M96 18V14M90 13H108" stroke="#dd433d" stroke-width="3"/><path fill="#efdda0" d="M6 24L23 21L15 27H5Z"/><path d="M12 37H103" stroke="#17181a" stroke-width="3"/><g class="tyres"><circle cx="22" cy="35" r="8"/><circle cx="87" cy="35" r="8"/></g></svg><span>GT-R<small>R35 · V6 雙渦輪</small></span><b data-icon="check"></b></button>
+    <button data-id="e250">
+  <svg viewBox="0 0 112 50" aria-hidden="true">
+    <path fill="#25272a" stroke="#a6b2b8" d="M6 35L7 26L19 22L28 15Q33 11 42 11H58Q66 11 80 23L102 24L105 36L9 38Z"/>
+    <path fill="#7695a2" d="M26 22L39 14H52V22ZM56 14H64L78 22H56Z"/>
+    <path fill="#fff3df" d="M8 27L23 25L19 29H8Z"/><path fill="#e64842" d="M92 26H102V29H95Z"/>
+    <g stroke="#c3cbd3" fill="#121d20" stroke-width="2"><circle cx="23" cy="36" r="8"/><circle cx="86" cy="36" r="8"/></g>
+    <g fill="#97a4ab"><circle cx="23" cy="36" r="4"/><circle cx="86" cy="36" r="4"/></g>
+  </svg>
+  <span>E 250<small>2017 W213</small></span><b data-icon="check"></b>
+ </button>
+<button data-id="m5">
+  <svg viewBox="0 0 112 50" aria-hidden="true">
+    <path fill="#123765" stroke="#a6b2b8" d="M6 35L7 26L19 22L29 13Q31 10 54 10L80 21L102 24L105 36L9 38Z"/>
+    <path fill="#7695a2" d="M26 22L39 14H52V22ZM56 14H64L78 22H56Z"/>
+    <path fill="#fff3df" d="M8 27L23 25L19 29H8Z"/><path fill="#e64842" d="M92 26H102V29H95Z"/>
+    <g stroke="#c3cbd3" fill="#121d20" stroke-width="2"><circle cx="23" cy="36" r="8"/><circle cx="86" cy="36" r="8"/></g>
+    <g fill="#97a4ab"><circle cx="23" cy="36" r="4"/><circle cx="86" cy="36" r="4"/></g>
+  </svg>
+  <span>M5 G90<small>M xDrive</small></span><b data-icon="check"></b>
+ </button>
+<button data-id="phantom">
+  <svg viewBox="0 0 112 50" aria-hidden="true">
+    <path fill="#2b2b2d" stroke="#a6b2b8" d="M6 35L7 26L19 22L29 14L35 8H70L82 19L102 24L105 36L9 38Z"/>
+    <path fill="#7695a2" d="M26 22L39 14H52V22ZM56 14H64L78 22H56Z"/>
+    <path fill="#fff3df" d="M8 27L23 25L19 29H8Z"/><path fill="#e64842" d="M92 26H102V29H95Z"/>
+    <g stroke="#c3cbd3" fill="#121d20" stroke-width="2"><circle cx="23" cy="36" r="8"/><circle cx="86" cy="36" r="8"/></g>
+    <g fill="#97a4ab"><circle cx="23" cy="36" r="4"/><circle cx="86" cy="36" r="4"/></g>
+  </svg>
+  <span>Phantom<small>Series II</small></span><b data-icon="check"></b>
+ </button>
+<button data-id="revuelto">
+  <svg viewBox="0 0 112 50" aria-hidden="true">
+    <path fill="#ff6416" stroke="#a6b2b8" d="M6 35L7 26L19 22L32 21L51 13L81 20L94 20L102 24L105 36L9 38Z"/>
+    <path fill="#7695a2" d="M26 22L39 14H52V22ZM56 14H64L78 22H56Z"/>
+    <path fill="#fff3df" d="M8 27L23 25L19 29H8Z"/><path fill="#e64842" d="M92 26H102V29H95Z"/>
+    <g stroke="#c3cbd3" fill="#121d20" stroke-width="2"><circle cx="23" cy="36" r="8"/><circle cx="86" cy="36" r="8"/></g>
+    <g fill="#97a4ab"><circle cx="23" cy="36" r="4"/><circle cx="86" cy="36" r="4"/></g>
+  </svg>
+  <span>Revuelto<small>HPEV</small></span><b data-icon="check"></b>
+ </button>
+<button data-id="v960">
+     <svg viewBox="0 0 112 48" aria-hidden="true">
+      <path fill="#55555e" stroke="#a3a1a1" stroke-width=".8" d="M3 35L4 23Q5 20 26 19L40 8H77Q82 8 91 18L108 19L109 35H3Z"/>
+      <path fill="#1b292e" stroke="#c3c8c8" stroke-width=".65" d="M29 19L41 9H57V19ZM60 9H76L79 19H60ZM78 9L89 19H81Z"/>
+      <path stroke="#bdbfc2" stroke-width="1" d="M3 28H109M95 17L108 17L108 19M70 22H75M50 22H55"/>
+      <path fill="#dbddd6" d="M4 22H11V25H4Z"/><path fill="#c33633" d="M103 21H109V26H103Z"/>
+      <g class="tyres"><circle cx="22" cy="34" r="8"/><circle cx="86" cy="34" r="8"/></g>
+     </svg><span>960 Sedan<small>直列六缸 · 四門房車</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="gt">
+     <svg viewBox="0 0 112 48" aria-hidden="true">
+      <path fill="#bcb9ae" d="M3 34L5 27Q12 22 32 20L46 13Q58 8 74 14L92 20L105 21L109 29L107 35L91 37H24L3 35Z"/>
+      <path fill="#293334" d="M35 20Q51 10 63 13L60 20ZM65 13L85 20H63Z"/>
+      <path fill="#777971" d="M34 29L74 24L66 34H30Z"/><path fill="#fff6cf" d="M6 27L22 23L16 27Z"/>
+      <path fill="#c63e32" d="M94 23L106 23L107 27H99Z"/><path d="M4 35H106" stroke="#5e5b53" stroke-width="3"/>
+      <g class="tyres"><circle cx="24" cy="34" r="7"/><circle cx="86" cy="34" r="7"/></g>
+     </svg>
+     <span>GT<small>原車 · 六缸</small></span><b data-icon="check"></b>
+    </button>
+    <button data-id="ae86">
+     <svg viewBox="0 0 112 48" aria-hidden="true">
+      <path fill="#f3f1e5" d="M4 32V23L33 20L47 11H72L97 19L106 20V35H5Z"/>
+      <path fill="#222928" d="M3 27H109V36H3ZM37 20L48 12H60V20ZM62 12H71L90 20H62Z"/>
+      <path fill="#f7eed6" d="M7 23V18L15 22ZM100 26H106V28H100Z"/><path d="M4 25H106M95 19H108" stroke="#151918" stroke-width="2"/>
+      <path fill="#e39031" d="M4 28H11V31H4Z"/><path fill="#cb4639" d="M99 22H107V26H99Z"/>
+      <g class="tyres"><circle cx="24" cy="34" r="7"/><circle cx="85" cy="34" r="7"/></g>
+     </svg>
+     <span>AE86<small>後驅 · 直列四缸</small></span><b data-icon="check"></b>
+    </button>
+   </div>
+    <button id="garageRTX" class="rtMode" hidden></button>
+    <button id="garageSound" aria-pressed="false"><b data-icon="sound"></b>引擎與馬達音效<span></span></button>
+    <button class="major" id="takeRide">騎這台出發</button>
+   </div>
+  </aside>
+  <aside id="options" hidden>
+   <header>駕駛設定<button class="close" data-icon="x" title="關閉"></button></header>
+   <button class="pill" id="installHow" data-panel="installGuide" hidden>iPhone 如何隱藏網址列？</button>
+   <section id="padSettings">
+    <div class="padTop"><label for="padChoice">手把</label><select id="padChoice" aria-label="選擇手把"><option value="auto">自動（優先 PS4）</option></select></div>
+    <div id="padInfo" role="status">請在遊戲中按一下手把按鍵</div>
+    <div class="padTop padLook"><label for="padLookMode">右搖桿</label><select id="padLookMode" aria-label="右搖桿視角"><option value="return">放開回正</option><option value="free">自由旋轉，放開保持</option></select></div>
+    <div id="padLookHelp">左右環視、上下俯仰，按下右搖桿（R3）回正</div>
+    <div id="padLive" hidden><span></span><span></span><span></span><span></span><span></span><span></span></div>
+   </section>
+   <label>鏡頭</label><div class="choices" id="views"></div>
+   <button id="rideRTX" class="rtMode" hidden></button>
+   <div id="rtDetail" hidden></div>
+   <label>畫質</label><div class="choices" id="quality"></div>
+   <label>螢幕空間光追　·　反射與接觸陰影</label><div class="choices" id="tracing"></div>
+   <div class="choices" id="toggles"><button id="perf">FPS</button><button id="sound" aria-pressed="false">音效</button><button id="touchmode">觸控</button></div>
+   <div class="help">WASD / 方向鍵　駕駛，停穩後長按煞車倒退<br>V　選車，機車可慢速後推<br>J　選擇騎士，左右鍵選擇，Enter 確定<br>Space　手煞／急煞　 C　鏡頭　　 L　車燈<br>R　回到路上　　　H　顯示或隱藏介面<br>P　自動駕駛或接手　　 點地圖可選出發地<br>手把左搖桿轉向，R2 / RT 加速，L2 / LT 煞車<br>PS4　× 急煞　△ 鏡頭　○ 車燈　□ 回到路上<br>OPTIONS 設定　SHARE 選車　L1 / R1 換車　× 出發<br>按住畫面左右拖動，可環視車身</div>
+   <button class="major" data-panel="route">選擇路線與出發地</button>
+   <p>© OpenStreetMap contributors · 內政部國土測繪中心<br>天氣資料 <a href="https://open-meteo.com/" rel="noopener" target="_blank" style="color:inherit">Open-Meteo</a> · 日月位置 SunCalc<br><a href="./jinshan/sources.txt" target="_blank" rel="noopener" style="color:inherit">陽明山資料</a> · <a href="./coast/sources.txt" target="_blank" rel="noopener" style="color:inherit">北濱資料</a> · <a href="./miyagi/game/sources.txt" target="_blank" rel="noopener" style="color:inherit">宮城資料來源</a></p>
+  </aside>
+  <aside id="weather" hidden>
+   <header>時間與氣候　·　24 小時制<button class="close" data-icon="x" title="關閉"></button></header>
+   <div id="mobileTime"></div>
+   <div class="choices" id="times"></div>
+   <div id="date"></div>
+   <label>氣候</label><div class="choices" id="weathers"></div>
+   <label id="status"></label><div id="details"></div>
+   <p>拖曳時間可定格，按播放繼續日夜循環。<br>「即時」連線至 <a href="https://open-meteo.com/" rel="noopener" target="_blank" style="color:inherit">Open-Meteo</a>，每 12 分鐘更新。</p>
+  </aside>
+ </div>
+</div>
+<div id="loader"><div class="source-row"><a href="../">出發地選單</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="../credits.html" target="_blank" rel="noopener">圖資與授權</a></div><div class="kicker"><i></i> YANGMINGSHAN</div><strong>故宮 → 金山老街</strong><div class="loading"></div><div id="stage">讀取山區地形與道路</div></div>
+<script type="module">
+const world=document.getElementById('world');
+const danda=document.documentElement.dataset.region==='danda';
+if(danda){
+ document.title='丹大林道 ｜ 地利村 → 七彩湖支線終點';
+ document.querySelector('#loader strong').textContent='丹大林道';
+ document.querySelector('#loader .kicker').textContent='南投信義 ・ 地利村 → 七彩湖支線終點';
+ document.getElementById('stage').textContent='載入濁水溪谷、天馬彎與高山松林';
+ document.querySelector('#place .kicker').innerHTML='<i></i> DANDA <small>南投</small>';
+ document.querySelector('#route p').innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./danda/sources.txt" target="_blank" rel="noopener">地形與全景參考</a>';
+}
+const taroko=document.documentElement.dataset.region==='taroko';
+if(taroko){
+ document.title='花蓮 → 太魯閣 → 天祥';
+ document.querySelector('#loader strong').textContent='花蓮 → 天祥';
+ document.querySelector('#loader .kicker').textContent='台 9 ・ 台 8 ／ 太魯閣';
+ document.getElementById('stage').textContent='載入立霧溪峽谷與中橫隧道';
+ document.querySelector('#place .kicker').innerHTML='<i></i> TAROKO <small>花蓮</small>';
+ document.querySelector('#route p').innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./taroko/sources.txt" target="_blank" rel="noopener">地形與街景參考</a>';
+}
+const jp=document.documentElement.dataset.region==='miyagi';
+const coast=['coast','tpe'].includes(document.documentElement.dataset.region);
+if(coast){
+ document.title='北部濱海公路 ｜ 淡水 → 頭城';
+ document.querySelector('#loader strong').textContent='淡水 → 頭城';
+ document.querySelector('#loader .kicker').textContent='台２線 ・ 北部濱海公路';
+ document.getElementById('stage').textContent='讀取北海岸地形與沿海聚落';
+ document.querySelector('#place .kicker').innerHTML='<i></i> NORTH COAST <small>台 2 線</small>';
+ document.querySelector('#route p').innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="./coast/sources.txt" target="_blank" rel="noopener">內政部地形與沿線資料</a>';
+}
+if(document.documentElement.dataset.region==='tpe'){
+ document.title='故宮 → 士林 → 關渡';document.querySelector('#loader strong').textContent='故宮 → 關渡';
+ document.querySelector('#loader .kicker').textContent='士林・北投・大度路';document.getElementById('stage').textContent='讀取臺北市區地形';
+}
+if(jp){
+ document.querySelector('#loader strong').textContent='志津川 → 釣石神社';
+ document.querySelector('#loader .kicker').textContent='宮城 ・ 三陸海岸';
+ document.querySelector('#place .kicker').innerHTML='<i></i> MIYAGI <small>路線</small>';
+ document.getElementById('clock').title='日本時間';
+ document.getElementById('stage').textContent='讀取宮城海岸地形與道路';
+ document.querySelector('#route p').innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://maps.gsi.go.jp/development/" target="_blank" rel="noopener">日本國土地理院</a> · <a href="./miyagi/game/sources.txt" target="_blank" rel="noopener">ESA WorldCover 與資料來源</a>';
+ document.title='宮城海岸騎行 ｜ 志津川 → 釣石神社';
+}
+function failed(message){
+ if(window.driveStopped)return;
+ window.driveStopped=true;
+ const layer=document.getElementById('loader');
+ layer.hidden=false;layer.classList.add('failed');
+ document.getElementById('hud').hidden=true;
+ document.getElementById('stage').textContent=message;
+ const restart=document.createElement('a');
+ const url=new URL(location.href);
+ const high=document.documentElement.hasAttribute('data-rtx-route');
+ url.search=high?'?garage=1':'?mobile=1&garage=1&q=0&trace=0';
+ url.searchParams.set('area',danda?'danda':taroko?'taroko':coast?'coast':jp?'miyagi':'taiwan');if(window.game?.car?.vehicle)url.searchParams.set('vehicle',window.game.car.vehicle);
+ restart.href=url.href;restart.textContent=high?'以一般畫質重新開啟':'以省電模式重新開啟';
+ layer.append(restart);
+}
+world.addEventListener('webglcontextlost',()=>failed('3D 畫面已中斷。請關閉其他分頁，再重新開啟遊戲。'));
+window.addEventListener('error',e=>{
+ if(e.error&&/frame@|at frame\b|main\.js/.test(String(e.error.stack)))failed('遊戲畫面中斷，請重新開啟。');
+});
+if(!CanvasRenderingContext2D.prototype.roundRect){
+ CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r=0){
+  r=Math.min(Number(r)||0,w/2,h/2);
+  this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);
+  this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();
+ };
+}
+if (taroko && new URLSearchParams(location.search).get('plan')==='wuling') {
+  document.querySelector('#loader strong').textContent='花蓮 → 天祥 → 武嶺';
+  document.querySelector('#loader .kicker').textContent='台 9 ・ 台 8 ・ 台 14 甲';
+ }
+ const rights=document.createElement('div');
+ rights.innerHTML="<div class=\"source-row\"><a href=\"../\">出發地選單</a><a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">© OpenStreetMap contributors</a><a href=\"../credits.html\" target=\"_blank\" rel=\"noopener\">圖資與授權</a></div>";
+ document.getElementById('route').append(rights);
+ import('./edition.js').then(m=>m.startGame()).catch(error=>{
+ console.error(error);
+ failed(/webgl/i.test(String(error))?'無法啟動 WebGL 2，請更新瀏覽器後再試。':'載入失敗，請檢查網路，重新整理後再試。');
+});
+</script>
+</body></html>

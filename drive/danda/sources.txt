@@ -1,0 +1,28 @@
+丹大林道 ｜ 地利村、孫海橋遺址、六分所、七彩湖支線終點
+道路與地形採公尺比例，座標系為 TWD97 / TM2 121，原點 E264000 N2628000。
+道路、河線、湖岸、地標、鐵塔及部分房舍 © OpenStreetMap contributors，衍生圖資以 ODbL 1.0 提供。
+https://www.openstreetmap.org/copyright
+內政部地政司（2026）全臺灣 20 公尺網格數值地形模型，南投及花蓮縣分幅。
+https://data.gov.tw/dataset/178729　政府資料開放授權條款第 1 版 https://data.gov.tw/license
+
+街景僅作目視對照，遊戲不含 Google 全景圖檔。
+林業及自然保育署南投分署「丹大野生動物重要棲息環境」 https://nantou.forest.gov.tw/0000155
+樹冠高度圖取樣與分段統計經重投影、量化後供遊戲配置，並非單株鑑定或現地量測。 
+Version 2 High Resolution Canopy Height Maps by WRI and Meta was accessed on 21 December 2026 from https://registry.opendata.aws/dataforgood-fb-forestsv2/
+Meta and World Resources Institute (WRI) – 2026. Version 2 High Resolution Canopy Height Maps (CHMv2). Source imagery for CHM © 2016 Vantor. Accessed 21 December 2026.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+七彩湖及妹池取自 OpenStreetMap 219685888、219685889，水面依地形模型設定。 https://www.taiwan.nps.gov.tw/home/zh-tw/topic/17218.html
+坡面、坡度、局部排水地形與樹冠開度用於估計土石覆蓋及濕軟程度。輪跡、坑蝕、碎石與輪胎反應採固定程序模擬，無法反映現地當日路況。
+使用者指定的松林草坡全景 https://maps.app.goo.gl/c3WuFY3gxM1qvsw26
+地利村民和路 https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=23.7926592,120.9405897&heading=87
+達瑪巒部落 https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=23.79293,120.94325&heading=65
+林道資料 https://nantou.forest.gov.tw/0000116
+里程與沿途紀錄 https://www.hiking.biji.co/index.php?act=detail&id=1668&q=trail
+https://vocus.cc/article/64426b3cfd89780001df359e
+https://impoca.com/qicai-lake/
+https://hiking.biji.co/index.php?act=info&q=review&review_id=21468
+
+遊戲以既有路網重建，經轉彎平滑、坡度限制及路基整平。遊戲里程與現地林道樁號不同。
+孫海橋遺址約 85 公尺及二分所後約 56 公尺採模擬接線。三連隧道中的第一座位置經推估。
+村落房舍含參考街景補建的模型。植被、岩層、標誌和據點外觀為程式重現。
+岔路呈現入口，主要行駛範圍為主線與往七彩湖的支線。遊戲不反映實際通行條件及管制，請勿用於導航。

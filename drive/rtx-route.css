@@ -1,0 +1,74 @@
+/* On the local course leave the horizon and the bike's real instruments clear. */
+#hud.helmetTrial{--inset:clamp(14px,2.4vw,38px);background:linear-gradient(#0a141944,transparent 17%,transparent 81%,#090f112e)}
+#hud.helmetTrial>:is(#place,#actions,#quick,#ctrl,#mini,#dials,#offline),
+#hud.helmetTrial #options [data-panel=route],#hud.helmetTrial #touchmode{display:none!important}
+#rideInfo,#trialDrive{inset:auto var(--inset);display:flex;align-items:center;gap:10px}
+#rideInfo{top:var(--inset)}
+#trialDrive{bottom:var(--inset);justify-content:space-between}
+#rideInfo .journeyTag{background:#0a151bba;backdrop-filter:blur(15px);padding:10px 14px 11px;border-radius:13px;border:1px solid #ffffff2c}
+.journeyTag>div:first-child{display:flex;align-items:baseline;gap:20px}
+.journeyTag strong{font-size:16px;letter-spacing:.08em}
+.journeyTag span{font:500 12px ui-monospace,Consolas,monospace;color:#ede9e2}
+.metreLine{height:3px;background:#ffffff45;margin-top:6px;border-radius:4px;overflow:hidden}
+#metreFill{height:100%;display:block;background:#ffcb79;transform-origin:0 0;transform:scaleX(0)}
+#rideInfo .camState{margin-left:auto;font:600 13px system-ui;letter-spacing:.045em}
+#rideInfo #fps{position:static;display:inline-block;margin:0 4px 0 0;font-size:12px}
+#rideInfo #settings,#rideInfo #fullscreen{height:39px}
+#rideInfo #settings{width:39px}
+#trialDock{display:flex;gap:2px;align-items:center;padding:4px;border-radius:14px;background:#0b161dde;backdrop-filter:blur(16px);border:1px solid #ffffff30;transition:opacity .3s}
+#hud.helmetTrial #trialDock button{position:static;transform:none;background:none;box-shadow:none;display:flex;align-items:center;gap:7px;color:#f7f7f2;padding:0 13px;height:38px;font-size:13px;border:none;border-radius:10px}
+#hud.helmetTrial #trialDock button[aria-pressed=true]{color:#ffcf86;background:#ffcf861a}
+#hud.helmetTrial #trialDock button:hover{background:#ffffff24}
+#hud.helmetTrial #trialDock button:disabled{opacity:.52}
+#trialDock kbd{font:12px Consolas,monospace;color:#ffffffb0;background:#ffffff16;padding:2px 5px;border-radius:4px}
+#trialDock svg{width:16px;height:16px}
+#trialKeys{font-size:13px;letter-spacing:.025em;text-shadow:0 1px 5px #000,0 0 12px #000;transition:opacity .25s}
+.roadSpeed{font:600 12px system-ui;text-shadow:0 1px 7px #000;letter-spacing:.04em;white-space:nowrap}
+.roadSpeed strong{font:500 31px/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#hud.underWay #trialKeys{opacity:0}
+#hud.underWay #trialDock:not(:hover):not(:has(:focus-visible)){opacity:.21}
+#finishRide{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#03090d40}
+#finishRide>div{background:#101b20e8;backdrop-filter:blur(18px);border-radius:24px;border:1px solid #fff3;padding:31px 40px;text-align:center}
+#finishRide span{color:#ffd08a;font-size:14px;letter-spacing:.07em}
+#finishRide h2{font-weight:550;font-size:27px;margin:8px auto 20px}
+#finishRide button{height:46px;background:#ffd18d}
+@media(max-width:1110px){
+ #trialKeys{position:absolute;bottom:65px;right:5px}
+ #rideInfo #fullscreen span{display:none}
+ #rideInfo #fullscreen{width:39px;padding:0}
+}
+@media(max-width:760px){
+ #trialDock kbd{display:none}
+ #hud.helmetTrial #trialDock button{padding:0 9px;font-size:12px;gap:3px}
+ #trialKeys{font-size:11px;bottom:55px}
+ #rideInfo{gap:7px}
+ #rideInfo .journeyTag{padding:7px 11px}
+ #rideInfo #fps{font-size:10px}
+}
+@media(max-width:550px){
+ #rideInfo .camState{visibility:hidden;width:0}
+ #trialDock{flex-wrap:wrap;justify-content:center}
+ #trialKeys{display:none}
+ #trialDrive{flex-direction:column;align-items:flex-start}
+ #rideInfo .journeyTag span{font-size:10px}
+ .journeyTag>div:first-child{gap:6px}
+ #rideInfo #fps{font-size:9px;white-space:normal}
+}
+body.touch #hud.helmetTrial #trialDrive{bottom:calc(var(--inset) + 120px)}
+
+/* Keep the original helmet framing, with navigation clear of the handlebars. */
+html[data-rtx-route] #hud.helmetTrial #options [data-panel=route]{display:flex!important}
+#rideInfo #routeBadge{display:block;text-align:left;min-width:200px}
+#rideInfo #routeBadge:hover{background:#0a151be6;border-color:#ffcb79}
+#routeBadge>div:first-child{justify-content:space-between}
+#routeBadge span::after{content:'⌄';margin-left:9px;color:#ffcf86;font-size:15px}
+#hud.journey #rideInfo #nextTurn{position:static;transform:none;max-width:33vw;overflow:hidden;text-overflow:ellipsis}
+#rideInfo .camState{white-space:nowrap}
+@media(max-width:860px){
+ #hud.journey #rideInfo #nextTurn{position:absolute;left:0;top:calc(100% + 6px);bottom:auto;max-width:86vw}
+ #rideInfo #routeBadge{min-width:0}
+}
+@media(max-width:560px){
+ #rideInfo .camState{display:none}
+ #rideInfo #fps{margin-left:auto}
+}

@@ -1,0 +1,48 @@
+故宮到金山老街　路線資料與授權
+
+多功能車建模參考
+CB200X 採用 2023 年式金屬藍。800MT Touring 採用台灣規格，軍綠為遊戲客製色。車身以公尺為單位建模，細部曲面、騎士接觸點與部分配件根據實車照片估算。儀表由程式繪製，排氣聲為合成音效，性能為遊戲設定。照片僅供外型比對。
+https://delen.s3.ap-southeast-1.amazonaws.com/CB_200_X_Brochure_b4e539ea73.pdf
+https://www.autocarpro.in/news/2023-honda-cb200x-launched-at-rs-147-lakh-116785
+https://www.cfmoto.com.tw/800MT_TOURING.php
+https://www.cfmoto.com.au/model/800mt-touring
+https://www.motorcyclenews.com/bike-reviews/cf-moto/800mt-touring/2022/
+
+原作專案
+https://github.com/elmercheng911-png/yangming-drive
+依使用者提供的 Google 地圖路線核對行經道路與轉向
+https://maps.app.goo.gl/DjEB9p4YtKcPswjTA
+
+道路中心線、沿線建築輪廓取自 © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Geofabrik Taiwan 2026-12-16
+https://download.geofabrik.de/asia/taiwan.html
+衍生道路與建築資料依 Open Database License 1.0 授權
+https://opendatacommons.org/licenses/odbl/1-0/
+內政部地政司（2026）《2026年版全臺灣20公尺網格數值地形模型DTM資料》
+https://data.gov.tw/dataset/178729
+此開放資料依政府資料開放授權條款（Open Government Data License）進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+政府資料開放授權條款第 1 版 https://data.gov.tw/license
+
+本機全程騎行版用 JavaScript 和 Three.js 建模。以 Google Maps 街景分段比對道路、沿線設施、植被和聚落，參考連結見「沿途街景.html」。各全景拍攝時間不同，未使用街景影像作為遊戲貼圖。
+Poly Haven CC0 紋理與天空
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/rocky_terrain_02
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+
+遊戲以路網座標、地形網格和建築輪廓為基礎。起終點銜接、路寬、彎道和坡度因駕駛體驗調整。橋面高度、立面、樓層、牌樓、商店、招牌、林相與燈光包含模擬設計。請勿用於導航。
+
+正門與沿線路口
+起點調整至故宮正門外的至善路二段西行車道，遊戲路線 32.229 公里。採用本地路網、地形與不同拍攝月份的 Google 街景觀察作為外觀參考。遊戲內街景為程式重建，預覽圖來自遊戲本身。可在本機的「路口核對.html」查看觀察筆記與來源連結。被遮蔽的路口、建築立面、交通標誌、施工變化及尺寸仍有估算。
+
+至善路精修版
+使用三維程式建模，故宮路至仰德大道入口一帶另套用 79 筆 OpenStreetMap 建築及亭廊輪廓。沿街可見構造依 Google 地圖街景觀察補繪。道路里程和有資料的平面以公尺為單位。未標樓高、被樹木遮擋的正面、背面、施工圍籬及樹木均含估算。截圖和參考連結見「至善路街景.html」。
+陽金全線版　台 2 甲西側銜接道路由製作資料/ride/west.py 轉製。道路、建築平面取自 © OpenStreetMap contributors (ODbL 1.0)，高程為內政部 20 公尺 DTM。陽金公路一帶另採用 © Overture Maps Foundation 之 East Asian Buildings（Qian Shi 等人，2023，https://doi.org/10.5281/zenodo.8174931 ，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ），經範圍擷取、投影、去重與輪廓裁切。綜合建物資料依 ODbL 1.0 提供。Google 街景用於視覺核對，遊戲不內嵌街景影像。建物立面、遮蔽處及未有測量值的高度皆為估算。
+
+
+Additional vegetation and leather materials (Poly Haven, CC0 1.0)
+https://polyhaven.com/license
+https://polyhaven.com/a/tree_small_02
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/brown_leather
