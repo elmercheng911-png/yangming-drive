@@ -1,6 +1,6 @@
 {
-  "build": "lishan-20261226-02",
-  "previous": "1246cc4fe9ff0d85d2e58ec8282cdfc966eb646b",
+  "build": "ring-20261227-02",
+  "previous": "7e60e819df252cde368d5aa17938ce41b9cc670c",
   "entry": "./drive/",
   "vehicles": 22,
   "stations": 23,

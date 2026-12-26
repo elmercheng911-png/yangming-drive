@@ -37,11 +37,18 @@ export async function load(){
   }
   return out
  };
- g.near=(x,z,r=50,Y=NaN)=>{
+ g.near=(x,z,r=50,Y=NaN,drive=false)=>{
+  // 台9 德高陸橋 (OSM way 207551403). The upper and lower roads
+  // intersect in plan, but only meet at is-degao ~340 m farther on.
+  // Keep the active deck for vehicle support within the crossing only.
+  const active=drive && Math.abs(x+54854)<24 && Math.abs(z-221759)<24 && g.current?.id;
+  const other=active==='is-valley_1767_1831'?'is-cross20_7437_7478':
+              active==='is-cross20_7437_7478'?'is-valley_1767_1831':null;
   let best=null,u=0,md=r*r;const withY=Number.isFinite(Y);
   for(let X=floor((x-r-10)/60);X<=floor((x+r+10)/60);X++)for(let Z=floor((z-r-10)/60);Z<=floor((z+r+10)/60);Z++){
    const b=index.get(key(X,Z));if(!b)continue;
    for(const s of b){
+    if(other&&s.road.id===other)continue;
     const a=x-s.x,c=z-s.z,t=max(0,min(1,(a*s.dx+c*s.dz)/s.l));
     const m=(a-s.dx*t)**2+(c-s.dz*t)**2+(withY?min(300,(Y-s.y-t*s.dy)**2):0);
     if(m<md){md=m;u=t;best=s}
@@ -52,14 +59,14 @@ export async function load(){
   return {road,i,t:u,d:hypot(x-best.x-dx*u,z-best.z-dz*u),y:best.y+dy*u,w:road.widths[i]+(road.widths[i+1]-road.widths[i])*u,
    bridge:road.flags[i]==='1',tunnel:road.flags[i]==='2',yaw:atan2(dx,-dz)}
  };
- g.isPaved=(x,z)=>{const h=g.near(x,z,16,g.deck);if(!h)return false;
+ g.isPaved=(x,z)=>{const h=g.near(x,z,16,g.deck,true);if(!h)return false;
   if(h.road.id==='is-dayuling_0_1'){
    const [a,,b]=h.road.points[h.i],[u,,v]=h.road.points[h.i+1];
    if((x-a)*(v-b)>(z-b)*(u-a))return h.d<=h.w*.5+.36+2.12*(h.i?1-h.t:h.t)
   }
   return h.d<=h.w*.5+.36};
  g.height=(x,z)=>{
-  const h=g.near(x,z,29,g.deck);
+  const h=g.near(x,z,29,g.deck,true);
   if(!h)return g.ground?.(x,z)??g.deck??0;
   const m=max(0,h.d-h.w*.5);
   return h.y-min(.32,.021*m)-min(1,max(0,(m-2)/12))*min(5,max(-5,h.y-(g.ground?.(x,z)??h.y)))
@@ -83,7 +90,7 @@ export async function load(){
  g.follow=(game)=>{
   const {car,state}=game;
   if(state.loading||state.choosing)return;
-  const at=g.near(car.x,car.z,34,car.y);
+  const at=g.near(car.x,car.z,34,car.y,true);
   if(!at)return;
   g.deck=at.y;
   if(at.road!==g.current&&at.d<at.w*.65+1&&at.i>=1&&at.i<at.road.points.length-2){

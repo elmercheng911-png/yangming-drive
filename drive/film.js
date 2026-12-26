@@ -96,7 +96,8 @@ void main(){
   bead*=clearZone*glass;
   uv+=bead.xy*.12;
  }
- float z=depth(uv);
+ // Contact and ray normals use centre(uv). Fetch the same texel at fractional render scales.
+ float z=depth(centre(uv));
  vec3 P=getRay(uv)*z,dir=normalize(P),world=eye+P;
  float dist=length(P),mu=max(0.,dot(dir,solar));
 

@@ -1,3 +1,4 @@
+import {loadLoop,isLoop} from './loopForest.js';
 // MOI Taiwan DTM and OSM land cover. g.near only registers existing roads.
 // Fixed world-space quadtree cells keep detailed roads and distant ridges
 // on one datum when the player drives back across a tile boundary.
@@ -21,16 +22,17 @@ function hash(a,b){
 }
 function material(U,g){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide});
+ const loopActive=m.userData.loopActive={value:0};
  const ridgeEnabled=m.userData.ridgeEnabled={value:0};
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U,{liwuSky:{value:g.liwuSky},ridgeEnabled});
+  Object.assign(s.uniforms,U,{loopActive,liwuSky:{value:g.liwuSky},ridgeEnabled});
   s.vertexShader='attribute float flooded;attribute float crownShade;varying float canopyAO;varying vec3 islandW;varying float shore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    islandW=(modelMatrix*vec4(position,1.)).xyz;
    shore=flooded;
    canopyAO=crownShade;
   `);
-  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;varying float canopyAO;uniform float ridgeEnabled;uniform sampler2D grit,billow,rockMap;uniform float clockT,wet,snow;\n'+s.fragmentShader
+  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;varying float canopyAO;uniform float ridgeEnabled,loopActive;uniform sampler2D grit,billow,rockMap;uniform float clockT,wet,snow;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 fieldUV=islandW.xz;
@@ -54,6 +56,20 @@ function material(U,g){
     baseTint*=mix(1.,tangle,distant*forest);
     baseTint=mix(baseTint,mix(baseTint,block,.63),rocky);
     ${upperCover}
+    // Tree shadowing and the cover response are limited to the station strip.
+    if(loopActive>.5){
+      float occl=canopyAO*(1.-lake);
+      vec2 rockFace=vec2(islandW.x*.393+islandW.z*.721,islandW.y*.91+islandW.x*.083-islandW.z*.033);
+      vec3 stone=texture2D(rockMap,rockFace*.135+.063*soil.rb).rgb;
+      float ribs=smoothstep(.27,.33,abs(fract(rockFace.y*.41+.215*stone.r+.47*stand.r)-.51));
+      float facet=smoothstep(.24,.70,rocky)*mix(1.,.15,occl);
+      vec3 mineral=mix(baseTint,stone*vec3(.81,.84,.80),.60)*(.78+.30*ribs+.22*gravel.r);
+      baseTint=mix(baseTint,mineral,facet);
+      vec3 foliage=mix(vec3(.032,.062,.025),vec3(.11,.153,.062),clamp(soil.g*1.48-.20,0.,1.));
+      foliage*=.55+.51*crowns.g+.38*gust.b;
+      baseTint=mix(baseTint,mix(foliage,baseTint,.36),occl*.89);
+      baseTint*=1.-.29*occl*(1.-distant);
+    }
     float woodlot=ridgeEnabled*canopyAO*(1.-lake)*(1.-.76*rocky);
     vec3 litter=baseTint*vec3(.74,.80,.76);
     vec3 standTint=vec3(.031,.064,.037)*(.57+.62*crowns.r+.36*stand.b);
@@ -78,7 +94,7 @@ function material(U,g){
     normal=normalize(normal+mat3(viewMatrix)*vec3(perturb.x,0.,perturb.y));
    `);
  };
- m.customProgramCacheKey=()=>'island-terrain-ridge';
+ m.customProgramCacheKey=()=>'island-terrain-ridge-loop-v2';
  return m;
 }
 // Numeric classes come directly from closed OSM polygons. Unknown cells
@@ -218,6 +234,10 @@ function patch(cell,site,material){
   elev[id]=pt.source;
   classId[id]=pt.surface;
   if(site.ridge&&step<=40)ao[id]=crownContact(site.ridge,x+i*step,z+j*step,pt.surface)*smooth((pt.edge-1)/4.5);
+  if(site.loop&&step<=40&&pt.surface<5){
+   const h=site.loop.sample(x+i*step,z+j*step);
+   if(h>=0)ao[id]=smooth((h-1.8)/11)*smooth((pt.edge-1)/5);
+  }
   water[id]=(pt.surface===6||pt.surface===7)&&pt.edge>1?1:0;
   if(i&&j)indices.push(id-P-1,id-1,id,id-P-1,id,id-P);
  }
@@ -331,6 +351,32 @@ function vegetation(group,site,U,g){
  const far=[make('樹冠',grove(369,false),5200,false),make('樹冠',grove(438,false),5200,false)];
  const cells=new Map();
  const pitch=80;
+ const thicket=[make('林緣闊葉',tree(613,true),48),make('坡側闊葉',tree(716,true),48)];
+ const young=make('次生灌木',scrub(802),190,true,true);
+ let mapped=false;
+ function stand(a,b){
+  const guess=site.loop,items=[];
+  for(let j=0;j<14;j++)for(let i=0;i<14;i++){
+   const r=random(hash(a*14+i,b*14+j)||17);
+   const x=pitch*(a+(i+.12+.76*r())/14),z=pitch*(b+(j+.12+.76*r())/14);
+   const ht=guess.sample(x,z),kind=site.cover.sample(x,z);
+   if(ht<2||kind>=4||kind===3&&ht<5)continue;
+   const hx=guess.sample(x+4,z),hz=guess.sample(x,z+4);
+   const thick=(ht+max(0,hx)+max(0,hz))/3;
+   if(r()>min(.97,.26+thick*.071)*(kind===3?.31:1))continue;
+   const slope=hypot(site.raw(x+7,z)-site.raw(x-7,z),site.raw(x,z+7)-site.raw(x,z-7))/14;
+   if(slope>1.67)continue;
+   const pt=site.point(x,z);
+   if(pt.edge<2.95||pt.y<1.05||pt.surface>=5)continue;
+   const shrub=ht<4,scale=min(2.18,(ht*.77+thick*.23)*(.91+.17*r())/9.05);
+   const tint=new T.Color(...palette(r,x,z,false));
+   tint.multiplyScalar(.77+.18*r()+.17*(1-clamp(thick/15)));
+   const w=min((pt.edge-1)/6.2,.46+.72*scale,.58+thick*.063)*(.77+.23*r());
+   if(w<.22)continue;
+   items.push({x,z,y:pt.y-.22,w,h:scale,angle:r()*6.283185,tint,index:r()>.5?1:0,local:true,shrub,lush:r()<.42});
+  }
+  return items;
+ }
  function plants(a,b){
   const list=[],r=random(hash(a,b)||13);
   function add(x,z){
@@ -365,6 +411,11 @@ function vegetation(group,site,U,g){
   for(let j=0;j<26;j++)for(let i=0;i<26;i++){
    const x=pitch*(a+(i+r())/26),z=pitch*(b+(j+r())/26);
    const pt=site.point(x,z);
+   const ch=mapped?site.loop.sample(x,z):-1;
+   if(ch>=0){
+    if(ch<1&&pt.surface!==1&&pt.surface!==2&&r()<.83)continue;
+    if(ch>8&&r()<.21)continue
+   }
    if(pt.edge<1.83||pt.edge>23||pt.surface>=3||pt.y<1.38||pt.y>3450)continue;
    const size=.51+.57*r();
    list.push({x,z,y:pt.y-.064,w:size,h:size*(.78+.56*r()),angle:r()*6.283185,
@@ -376,7 +427,7 @@ function vegetation(group,site,U,g){
      const d=r()*1.69,alpha=phase+l*2.4;
      const px=x+d*cos(alpha),pz=z+d*sin(alpha),pp=site.point(px,pz);
      if(pp.edge<1.36||pp.surface>=3)continue;
-     const reed=pp.y<2180&&r()>.73;
+     const reed=pp.y<2180&&r()>(ch>5?.95:.73);
      list.push({x:px,z:pz,y:pp.y-.015,w:r0*(.62+.5*r()),h:r0*(.43+.59*r()),
       angle:r()*6.28,tint:new T.Color(...palette(r,x,z,true)),index:r()>.5?1:0,low:true,clump:reed?2:1});
     }
@@ -392,7 +443,10 @@ function vegetation(group,site,U,g){
   mat.leaf.color.setScalar(1-.24*mat.wet.value);mat.wood.color.setScalar(.97-.17*mat.wet.value);
   if(!force&&lastTownRevision===g.townRevision&&pastQ===q&&hypot(x-pastX,z-pastZ)<10)return;
   pastX=x;pastZ=z;pastQ=q;lastTownRevision=g.townRevision;
-  const reach=[250,398,568][q],close=[34,51,69][q],grid=[];
+  const onStrip=!!(site.loop&&isLoop(g.current?.id));
+  if(mapped!==onStrip){cells.clear();mapped=onStrip}
+  const reach=(mapped?[289,452,665]:[250,398,568])[q],close=[34,51,69][q],grid=[];
+  let count=0;
   mat.reach.value=reach;
   for(let b=floor((z-reach)/pitch);b<=floor((z+reach)/pitch);b++)
    for(let a=floor((x-reach)/pitch);a<=floor((x+reach)/pitch);a++){
@@ -403,11 +457,18 @@ function vegetation(group,site,U,g){
   const alive=new Set();
   for(const {a,b,d,id} of grid){
    let block=cells.get(id);
-   if(!block){block={trees:plants(a,b)};cells.set(id,block)}
+   if(!block){block={trees:mapped&&site.loop.sample(a*80+40,b*80+40)>=0?stand(a,b):plants(a,b)};cells.set(id,block)}
    alive.add(id);
    const emit=v=>{
     if(g.townsBlocked?.(v.x,v.z))return;
     const dist2=(v.x-x)**2+(v.z-z)**2;
+    if(v.local){
+     count++;
+     if(dist2<close*close&&v.shrub){
+      young.put({...v,h:v.h*4,w:v.w*1.6});return
+     }
+     if(dist2<close*close&&v.lush){thicket[v.index].put(v);return}
+    }
     if(v.low){
      if(dist2>close*close)return;
      (v.clump===2?reedbed:v.clump?grass:v.index?under:bush).put(v);
@@ -426,6 +487,7 @@ function vegetation(group,site,U,g){
     for(const v of block.low)emit(v);
    }
   }
+  if(mapped)site.loop.stats.candidates=count;
   for(const id of cells.keys())if(!alive.has(id))cells.delete(id);
   for(const b of batches)b.commit(x,y,z,reach,q);
  };
@@ -487,7 +549,8 @@ export function makeTerrain(group,g,U){
  async function prime(x,z,q=2,background=false){
   const token=++serial,key=loadedKey(x,z,q);
   wanted=key;
-  const [[dem,cover],ridge]=await Promise.all([source,ridgeLoad(x,z)]);
+  const along=isLoop(g.near(x,z,120,g.deck)?.road.id||g.current?.id||'');
+  const [[dem,cover],ridge,canopy]=await Promise.all([source,ridgeLoad(x,z),along?loadLoop(g,x,z):null]);
   const range=[9200,12100,16000][q];
   await Promise.all([dem.prefetch(x,z,range),cover.prefetch(x,z,range)]);
   if(token!==serial)return;
@@ -507,6 +570,8 @@ export function makeTerrain(group,g,U){
    };
   }
   if(ridge)site.ridge=ridge;
+  site.loop=canopy;
+  groundMat.userData.loopActive.value=+along;
   box=key;stats.loaded=true;stats.lastError='';
   request(x,z,q);build(9,true);stats.ready=true;
   // When riding up the gorge there is a second local coordinate system beyond

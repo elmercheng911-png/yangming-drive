@@ -76,7 +76,19 @@ function pathDriver(plan,zone,car,game){
  if(points.length<2)return null;
  for(let j=1;j<side.length;j++)side[j]=min(side[j],side[j-1]+.11*(s[j]-s[j-1]));
  for(let j=side.length-2;j>=0;j--)side[j]=min(side[j],side[j+1]+.11*(s[j+1]-s[j]));
- const route=points.map(p=>[p[0],p[2],p[1]]),widths=points.map(p=>p[3]),model={route,widths,coast:true,jinshan:true,taroko:g.taroko,danda:g.danda,miyagi:g.miyagi,gravel:0,stations:s,mileage:s,laneOffset:i=>side[i]};
+ // On the inside of a hairpin the ordinary 1.7 m lane offset
+ // collapses to a radius smaller than the wheelbase. Ease towards the
+ // centreline before that turn. Road vertices and vehicle limits stay fixed.
+ if(plan.ringPilot&&zone==='island'){
+  for(let j=1;j+2<points.length;j++){
+   const p=points[j-1],a=points[j],b=points[j+1],q=points[j+2];
+   const h=Math.atan2(q[0]-b[0],b[1]-q[1])-Math.atan2(a[0]-p[0],p[1]-a[1]);
+   if(Math.cos(h)>-.19||Math.sin(h)<0)continue;
+   for(let k=j;k>=0&&s[j]-s[k]<24;k--)side[k]=Math.min(side[k],.08*(s[j]-s[k])+.025);
+   for(let k=j+1;k<side.length&&s[k]-s[j+1]<24;k++)side[k]=Math.min(side[k],.08*(s[k]-s[j+1])+.025);
+  }
+ }
+ const route=points.map(p=>[p[0],p[2],p[1]]),widths=points.map(p=>p[3]),model={ringPilot:plan.ringPilot,route,widths,coast:true,jinshan:true,taroko:g.taroko,danda:g.danda,miyagi:g.miyagi,gravel:0,stations:s,mileage:s,laneOffset:i=>side[i]};
  const nav=navigation(model,car);
  return {points,side,nav,marks,s,crossing,exit,plan,zone};
 }
@@ -138,8 +150,23 @@ function scheduled(hit){
  }
  function compute(newDest=false){
   if(!dest)return false;
-  const z=zone(),hit=router.locate(z,car),plan=hit&&(selection?scheduled(hit):router.from(hit,dest));
+  const z=zone();
+  let hit=router.locate(z,car);
+  // At Guandu the two survey extents overlap. A transfer can land a few
+  // metres before the intended outgoing edge. Project onto the ordered
+  // leg only while we are at that seam, never steer back via the previous
+  // city. Neither the vehicle position nor the road graph is modified.
+  if((selection?.key==='ring'||selection?.key==='back')&&guide?.zone!==z&&guide?.crossing?.to===z){
+   const leg=guide.exit;
+   if(leg&&leg.edge.zone===z&&hit?.edge!==leg.edge){
+    const e=leg.edge,point=leg.reverse?e.points.at(-1):e.points[0];
+    if(hypot(point[0]-car.x,point[1]-car.z)<15)
+     hit={edge:e,i:leg.reverse?e.points.length-2:0,m:leg.reverse?e.s.at(-1):0,point};
+   }
+  }
+  const plan=hit&&(selection?scheduled(hit):router.from(hit,dest));
   if(!plan)return false;
+  plan.ringPilot=selection?.key==='ring'||selection?.key==='back';
   guide=pathDriver(plan,z,car,game);
   if(newDest)initialLength=plan.length;
   remaining=plan.length;
@@ -171,7 +198,16 @@ function scheduled(hit){
  function drive(e){
   if(!dest)return null;
   if(!guide||finished)return {gas:0,brake:0,turn:0,hand:true};
-  if(angle<-.36&&fix.offset<10){
+  // In a tight switchback a lane-offset rider can project onto the
+  // outgoing segment while the bike still faces along the incoming one.
+  // Only waive the reverse-heading stop when a neighbouring tangent
+  // within one bike length plus lane width agrees with actual travel.
+  const nearTurn=guide.plan.ringPilot&&fix.offset<4.1&&angle<-.36&&[-1,1].some(increment=>{
+   const j=fix.index+increment,a=guide.points[j],b=guide.points[j+1];
+   if(!a||!b||Math.min(Math.abs(guide.s[j]-fix.progress),Math.abs(guide.s[j+1]-fix.progress))>4.2)return false;
+   return Math.cos(car.yaw-Math.atan2(b[0]-a[0],a[1]-b[1]))>.36
+  });
+  if(angle<-.36&&fix.offset<10&&!nearTurn){
    state.tour=false;controls.say('導航在後方，請在安全處迴轉再開啟自駕');
    return {gas:0,brake:1,turn:0,hand:false};
   }
@@ -197,6 +233,13 @@ function scheduled(hit){
    return;
   }
   if(finished){paint(null);next.hidden=true;return}
+  if((selection?.key==='ring'||selection?.key==='back')&&guide?.zone!==zone()&&guide?.crossing?.to===zone()&&!guide.exit){
+   const goal=router.names.get(dest.id);
+   if(goal?.zone===zone()&&hypot(goal.x-car.x,goal.z-car.z)<12){
+    finished=true;remaining=0;state.arrived=true;paint(null);next.hidden=true;
+    controls.say('環島完成　·　'+goal.label);return;
+   }
+  }
   if(!guide||guide.zone!==zone()||hypot(car.x-at[0],car.z-at[1])>75){
    if(!compute()){clear();return}force=true;
   }

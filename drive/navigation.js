@@ -22,10 +22,22 @@ export function navigation(geo,car){
  }
  const length=s[n];
  // Limit lateral acceleration in bends and start braking before the apex.
+ // On the island loop only, anticipate very tight bends at highway
+ // junctions. Use the total heading change, including turns past 90 degrees.
+ const ring=geo.ringPilot,newBend=ring?new Float32Array(n+1):null;
  limit[n]=0;
  for(let i=n-1;i>0;i--){
   const a=segments[i-1],b=segments[i];
   const curvature=Math.abs(Math.sin(b.yaw-a.yaw))*2/(a.plan+b.plan);
+  if(ring){
+   const angle=Math.acos(clamp(Math.cos(b.yaw-a.yaw),-1,1));
+   const k=2*angle/(a.plan+b.plan);
+   if(k>.053||angle>.72){
+    const cap=Math.max(1.8,Math.min(7.6,Math.sqrt(2.5/k),angle>.93?2.4:8));
+    for(let j=i;j>=0&&s[i]-s[j]<9;j--){limit[j]=Math.min(limit[j],cap);newBend[j]=1}
+    for(let j=i;j<n&&s[j]-s[i]<8;j++){limit[j]=Math.min(limit[j],cap);newBend[j]=1}
+   }
+  }
   limit[i]=Math.min(limit[i],Math.sqrt(3.6/Math.max(.001,curvature)));
  }
  for(let i=n-1;i>=0;i--)limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+5*segments[i].len));
@@ -72,7 +84,7 @@ export function navigation(geo,car){
   const {index,progress,remaining}=project();
   if(remaining<.48)return {gas:0,brake:0,turn:0,hand:true};
   let i=index;
-  const look=Math.min(length,progress+(car.trailer?5.32:geo.danda?1.65:geo.miyagi?1.95:3.25)+.46*Math.max(0,car.speed));
+  const look=Math.min(length,progress+(car.trailer?5.32:ring&&newBend[i]?2.25:geo.danda?1.65:geo.miyagi?1.95:3.25)+.46*Math.max(0,car.speed));
   while(i<n-1&&s[i+1]<look)i++;
   const a=segments[i],t=(look-s[i])/a.len;
   // Move closer to the centre of the much narrower, unmarked service road.

@@ -1,10 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
+import {loopVerge} from '../coast/loopVerges.js';
 import {mobile} from '../mobile.js';
 import {outcrops} from './outcrop.js';
 import {walks} from './oldwalk.js';
 // Metre-anchored, streamed road furniture. One draw per surface per sector.
 export function roadside(group,g,U,kit){
  const {at,s,w,r,bore,span,holes,town}=kit;
+ const loop=loopVerge(g,kit,U);
  const stride=68,cells=[],gallery=new Array(r.length),root=new T.Group();
  for(const v of g.galleries)gallery.fill(v,v.start,v.end);
  for(let i=0;i<r.length-1;i+=stride)cells.push({i,p:r[Math.min(i+stride/2,r.length-1)]});
@@ -44,6 +46,7 @@ export function roadside(group,g,U,kit){
  const dummy=new T.Object3D(),tone=new T.Color(),V=T.Vector3;
  function build(cell){
   const node=cell.node=new T.Group();root.add(node);
+  const edge=loop(cell.i,stride);
   const pool=[[],[],[],[]];
   function emit(t,c){dummy.updateMatrix();pool[t].push([dummy.matrix.clone(),c])}
   function beam(a,b,W,H,c,t=0){
@@ -73,6 +76,7 @@ export function roadside(group,g,U,kit){
    const divider=g.divider[i]>2.2&&g.divider[i+1]>2.2&&holes[i]!==3&&holes[i+1]!==3;
    if(divider){
     const base=m<2850||br;
+    if(edge?.includes(i)&&!base)for(const sign of [-1,1])edge.median(i,sign,true);
     beam(at(m,0,.109),at(t,0,.109),1.45,.296,base?0xd5a02d:0xbcb6a9);
     if(!base){
      beam(at(m,0,.25),at(t,0,.25),1.28,.113,0x648038);
@@ -88,6 +92,7 @@ export function roadside(group,g,U,kit){
     const atL=(off,y)=>at(m,side*(h+off),y),atR=(off,y)=>at(t,side*(H+off),y);
     const line=(off,y,width,height,c,k=0)=>beam(atL(off,y),atR(off,y),width,height,c,k);
     if(br){
+     if(edge?.includes(i))edge.bridge(i,side,true);
      const cimu=br.name==='慈母橋',rail=cimu?1.03:.49;
      line(rail*.55,.055,rail*1.29+.28,.38,cimu?0xd2d3c9:0x9e9e90);
      const paint=cimu?0xbfc5bd:br.name==='新生橋'?0x367994:0xb9c1bc;
@@ -113,7 +118,12 @@ export function roadside(group,g,U,kit){
     if(gal&&side===-gal.openSide)continue;
     if(urban){
      if((m<900||town[i]||m>=38500)&&m>54&&Math.abs(m-21877)>61){
-      line(.68,.01,1.39,.304,0x9b9b90);line(.069,.096,.15,.19,0xd5d2c0);
+      if(edge?.includes(i)){
+       line(.748,edge.sidewalks[i]===0?-.208:-.04,1.24,.364,0x9b9b90);
+       edge.kerb(i,side,true)
+      }else{
+       line(.68,.01,1.39,.304,0x9b9b90);line(.069,.096,.15,.19,0xd5d2c0);
+      }
      }
      if(side===1&&m>3110&&m<20860&&!town[i]&&i%10===2){
       const d=h+2.88;
@@ -152,6 +162,7 @@ export function roadside(group,g,U,kit){
     }
    }
   }
+  edge?.finish(node);
   pool.forEach((items,k)=>{
    if(!items.length)return;
    const mesh=new T.InstancedMesh(geo[k],mats[k],items.length);

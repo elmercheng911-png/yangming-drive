@@ -25,7 +25,21 @@ export function connect(game,controls,prepare,activate,first,query){
   if(!ready.has(key))ready.set(key,prepare(key).then(a=>{built.set(key,a);return a}).catch(err=>{ready.delete(key);throw err}));
   return ready.get(key);
  }
- let beforePass=null;
+ // Preload the native ground before the first visible frame at Shihpai.
+ // An already-built island scene may still contain terrain from Yilan.
+ let beforePass=null,cityGround=null;
+ function stageChengde(){
+  const q=state.q,p=seams['seam-chengde'];
+  if(cityGround?.q===q)return cityGround.task;
+  const item={q};
+  item.task=load('island').then(async area=>{
+   const prime=area.world.prime;
+   if(prime&&!prime.readyAt?.(p.X,p.Z,q))await prime(p.X,p.Z,q);
+   return area
+  }).finally(()=>{if(cityGround===item)cityGround=null});
+  cityGround=item;
+  return item.task
+ }
  function stagePass(key){
   const p=seams['seam-tianxiang'];
   if(key!=='island'||zone!=='taroko'||!p||
@@ -40,6 +54,11 @@ export function connect(game,controls,prepare,activate,first,query){
  }
  function warm(key){
   if(zone==='taroko'&&key==='island'){stagePass(key).catch(console.warn);return}
+  if(zone==='tpe'&&key==='island'&&seams['seam-chengde']&&at(car,seams['seam-chengde'],true)<530){
+   const p=seams['seam-chengde'];
+   if(!cityGround&&!built.get(key)?.world.prime?.readyAt?.(p.X,p.Z,state.q))stageChengde().catch(console.warn);
+   return
+  }
   if(!ready.has(key))load(key).catch(()=>{})
  }
  function refresh(){
@@ -84,7 +103,9 @@ export function connect(game,controls,prepare,activate,first,query){
     const pos=coordinate(car),at=target.geo.near(pos.x,pos.z,35,car.y);
     if(at)target.geo.pick(at.road);target.geo.deck=car.y;
     if(target.world.prime){
-     if(portal.id==='seam-tianxiang'||portal.name==='seam-tianxiang'){
+     if(portal.id==='seam-chengde'){
+      if(!target.world.prime.readyAt?.(pos.x,pos.z,state.q))await stageChengde()
+     }else if(portal.id==='seam-tianxiang'||portal.name==='seam-tianxiang'){
       const prime=target.world.prime;
       if(!prime.readyAt?.(pos.x,pos.z,state.q)){
        if(beforePass)await beforePass.task;

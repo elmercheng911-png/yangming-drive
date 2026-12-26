@@ -231,7 +231,7 @@ for (const b of document.querySelectorAll('[data-region] button[data-region]')){
  };
 }
 game.trial?.mount();
-if(island&&query.get('dir')==='west'&&['is-cross8_4591_7879','is-cross8_4237_4591','is-hehuan_0_14','is-cross8_2632_4237','is-dayuling_0_1'].includes(first.current?.id)){
+if(island&&query.get('dir')==='west'&&(query.get('plan')==='ring'||['is-cross8_4591_7879','is-cross8_4237_4591','is-hehuan_0_14','is-cross8_2632_4237','is-dayuling_0_1'].includes(first.current?.id))){
  const i=Math.max(0,first.stations.findIndex(n=>n>+query.get('at'))-1),d=first.laneOffset(i);
  car.reset({x:car.x-2*d*Math.cos(car.yaw),y:car.y,z:car.z-2*d*Math.sin(car.yaw),yaw:car.yaw+Math.PI});state.reversed=true;
 }

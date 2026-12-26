@@ -1,3 +1,4 @@
+import {isLoop} from './loopForest.js';
 // EPSG:3826, east/south in metres. Tiles contain original OSM perimeters,
 // courtyards, heights where known and DTM elevation samples. Facades and the
 // arrangement of vehicles inside surface parking areas are illustrative.
@@ -35,7 +36,8 @@ function blockMaterial(){
    vec2 bay=floor(vFace.xy);
    float variation=fract(19.353*fract(dot(bay,vec2(.8273,.4424))+vFace.w*.565));
    float detail=1.-smoothstep(.009,.033,max(fw.x,fw.y));
-   float zone=floor(vFace.z+.5);
+   bool localWall=vFace.z>10.;
+   float zone=floor(vFace.z+.5)-(localWall?12.:0.);
    float cue=vFace.w;
    bool groundFloor=vFace.y<1.;
    bool store=(zone>4.5&&zone<5.5&&groundFloor);
@@ -69,6 +71,25 @@ function blockMaterial(){
     float rib=.81+.17*detail*cos(y*206.);
     glazing=mix(vec3(.095,.126,.132),vec3(.25,.245,.216),cue)*rib;
     glazing*=1.-.36*smoothstep(.395,.44,x);
+   }
+   if(localWall){
+    float head=1.-smoothstep(.80,.86,y);
+    float runoff=.4+.28*cos(vFace.x*39.+cue*11.+.13*sin(y*6.))+.24*sin(57.*vFace.x+cue);
+    float lower=1.-smoothstep(.0,.175,vFace.y);
+    float jointH=1.-smoothstep(.007,.024+aa,abs(y-.027));
+    float grime=.19*lower+.1*runoff*(1.-head)+.08*jointH;
+    cement*=mix(vec3(.99,.98,.96),vec3(.64,.68,.65),grime*2.25);
+    cement*=.92+.073*variation+.069*cue;
+    // Glass and shutters occupy the same bays as the previous geometry.
+    vec3 eye=normalize(vViewPosition);
+    float fr=pow(1.-clamp(abs(dot(normalize(vNormal),eye)),0.,1.),4.);
+    vec3 sky=mix(vec3(.051,.093,.109),vec3(.345,.44,.496),smoothstep(.13,.98,y));
+    if(!shutter&&!iron){
+     glazing=mix(glazing,sky,(.15+.64*fr)*(.48+.42*variation));
+     float seal=1.-smoothstep(.008,.02+aa,abs(x-span));
+     glazing*=1.-.3*seal;
+    }
+    if(shutter)glazing*=.82+.14*detail*step(.59,fract(y*36.));
    }
    float fade=1.-smoothstep(.13,.43,aa*2.);
    vec3 face=mix(mix(cement,cement*.48,edge),glazing,glass);
@@ -153,7 +174,8 @@ function buildTile(rows,x,z,g,material){
   const shift=r&&!r.bridge&&!r.tunnel&&abs(r.y-ground)<3.4?(r.y-ground)*max(0,1-max(0,r.d-r.w*.5-4)/22):0;
   const base=ground+shift+minH*.1,top=ground+shift+height*.1;
   let foot=min(low*.1-.75,base-.5);
-  if(!minH&&g.ground&&(r?.road.id==='is-cross8_2632_4237'||r?.road.id==='is-hehuan_0_14')){
+  const localWall=r&&isLoop(r.road.id);
+  if(!minH&&g.ground&&(localWall||r?.road.id==='is-cross8_2632_4237'||r?.road.id==='is-hehuan_0_14')){
    for(const p of geom.rings[0]){
     const actual=g.ground(x+p.x,z+p.y);if(Number.isFinite(actual))foot=min(foot,actual-1.22)
    }
@@ -166,7 +188,47 @@ function buildTile(rows,x,z,g,material){
    let a=ring.at(-1);
    for(const b of ring){
     const l=a.distanceTo(b),opening=l>(iron?3.3:2.35)&&kind!==2;
-    wall(a,b,base,eave,c,opening?kind+1:0,max(1,round(l/(iron?4.95:3.15))),floors,(id%59)/59);
+    wall(a,b,base,eave,c,opening?kind+1+(localWall?12:0):0,max(1,round(l/(iron?4.95:3.15))),floors,(id%59)/59);
+    // Limited projection: the original OSM footprint, number of bays,
+    // existing shader apertures and order of the walls are retained.
+    if(localWall&&!mobile&&opening&&r.d<30&&floors<=8&&l<70&&ring===geom.rings[0]){
+     const nx=-(b.y-a.y)/l,nz=(b.x-a.x)/l;
+     const bays=max(1,round(l/(iron?4.95:3.15))),w=l/bays;
+     const q=(t,z)=>new T.Vector2(a.x+(b.x-a.x)*t/l+nx*z,a.y+(b.y-a.y)*t/l+nz*z);
+     const cue=(id%59)/59,shadow=c.clone().multiplyScalar(.42);
+     const sash=c.clone().lerp(new T.Color(0x516064),.7),rim=c.clone().multiplyScalar(.94);
+     const level=(eave-base)/floors;
+     const lip=(lo,hi,h,thick,z,tone)=>{
+      const p=q(lo,z),v=q(hi,z),a1=q(lo,0),b1=q(hi,0);
+      wall(p,v,h-thick,h,tone,0,1,1,0,shadow);
+      wall(a1,p,h-thick,h,shadow);wall(v,b1,h-thick,h,shadow);
+      const n=xyz.length/3;
+      point(a1,h,tone);point(b1,h,tone);point(p,h,tone);point(v,h,tone);
+      idx.push(n,n+2,n+1,n+2,n+3,n+1);
+     };
+     // Real thickness on the top edge. No additional storeys or signs.
+     if(!gable)lip(0,l,eave,.095,.086,rim);
+     if(!iron&&level>1.8){
+      for(let k=0;k<floors;k++)for(let j=0;j<bays;j++){
+       const main=k===0,store=kind===4&&main;
+       const shutter=main&&((kind===0&&cue>.61)||store);
+       const entry=main&&j===0&&!shutter;
+       const half=(store?.44:(kind===3?.37:.27+.08*cue))*w;
+       const u=w*(j+.5),a0=u-half,b0=u+half;
+       const floorY=base+k*level,bottom=floorY+level*(store?.06:.29);
+       const topY=floorY+level*.82;
+       if(!entry&&!shutter){
+        lip(a0-.073,b0+.073,bottom+.016,.075,.13,rim);
+        for(const pos of [a0,u,b0]){
+         wall(q(pos-.026,.043),q(pos+.026,.043),bottom,topY,sash,0,1,1,0,shadow)
+        }
+        wall(q(a0,.048),q(b0,.048),floorY+level*.673-.025,floorY+level*.673+.025,sash)
+       }else if(shutter){
+        lip(w*j+.04,w*(j+1)-.04,topY+.073,.124,.108,shadow)
+       }
+      }
+     }
+    }
     // Rolled concrete eyebrow above visible window banks. The 16 cm
     // projection stays inside the culling allowance at the road boundary.
     if(!mobile&&opening&&r&&r.d<27&&floors<10&&geom.rings.length===1){

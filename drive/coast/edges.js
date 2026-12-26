@@ -1,11 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
+import {loopVerge} from './loopVerges.js';
 import {viaduct} from './elevated.js';
 import {mobile} from '../mobile.js';
 const {max,min,floor,cos,sin,abs}=Math;
 // Permanent seeds belong to chainage, so mirrored and main views agree.
 export function coastalEdges(group,g,U,kit){
  const {at,s,w,r,bore,span,holes,town}=kit;
- const blocks=new Map(),step=54;
+ const blocks=new Map(),step=54,loop=loopVerge(g,kit,U);
  for(let i=0;i<r.length-1;i+=step){
   const p=r[i+Math.min(27,r.length-1-i)];
   blocks.set(i,{x:p[0],z:p[2]});
@@ -67,6 +68,7 @@ export function coastalEdges(group,g,U,kit){
   }
  }
  function build(first,entry){
+  const edge=loop(first,step);
   const bins=sets.map(()=>[]);let seed=first+7311;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   function add(kind,color){
@@ -131,6 +133,7 @@ export function coastalEdges(group,g,U,kit){
       rod(at(m,u,.56),at(min(t,m+.7),u,.56),.047,.124,0xf2a437,1);
      }
     }
+    if(edge?.includes(i)&&holes[i+1]!==3)for(const sign of [-1,1])edge.median(i,sign,false,high);
     if(lowBed){
      rod(at(m,0,.157),at(t,0,.157),.97,.054,m>131000?0x798547:0x887f70);
      if(i%2===1)rod(at(m,-.523,.184),at(m,.523,.184),.081,.06,0xc6aa66,1);
@@ -230,9 +233,17 @@ export function coastalEdges(group,g,U,kit){
      }
      beam(.93,3.78,1.62,.2,0xa39d90);
     }else if(urbanSide){
-     beam(.88,-.169,2.14,.612,0x99958b);
-     beam(.026,.058,.22,.212,0xa8a59d);
-     if(!mobile&&i%9<6)beam(-.156,.053,.126,.012,0xa04135);
+     if(edge?.includes(i)){
+      beam(1.01,edge.sidewalks[i]===0?-.362:-.222,1.86,.68,0x99958b);
+      edge.kerb(i,side,false)
+     }else{
+      beam(.88,-.169,2.14,.612,0x99958b);
+      beam(.026,.058,.22,.212,0xa8a59d);
+     }
+     if(!mobile&&i%9<6){
+      if(!edge?.includes(i))beam(-.156,.053,.126,.012,0xa04135);
+      else if(edge.sidewalks[i]!==0)beam(-.022,.168,.115,.015,0x9d4534);
+     }
     }else if(cliff){
      const y=fence?(m>80000?1.93:3.14):min(5.4,max(1.28,earth*.54));
      beam(.68,y*.5-.48,1.03,y+1.13,0x777971);
@@ -248,8 +259,13 @@ export function coastalEdges(group,g,U,kit){
       beam(.24,-.1,.62,1.35,0x989587);
       if(!span[i])beam(.42,-2.44,.98,4.9,0x83827d);
      }
-     beam(.16,.67,.087,.201,0xa9aaa5,1);
-     beam(.16,.822,.091,.077,0xb7b9b5,1);
+     if(edge?.includes(i)){
+      edge.folded(i,side);
+      if(span[i])edge.bridge(i,side,false)
+     }else{
+      beam(.16,.67,.087,.201,0xa9aaa5,1);
+      beam(.16,.822,.091,.077,0xb7b9b5,1);
+     }
      post(.24,-.29,.78,.112,.131,0x777d7b,1);
      if(i%2===0)post(.058,.79,.95,.103,.105,side===-1?0xeeb254:0xe1dacb,1);
     }else beam(.14,-.065,.47,.18,0x848582);
@@ -272,6 +288,7 @@ export function coastalEdges(group,g,U,kit){
    }
   }
   const node=new T.Group();parent.add(node);entry.group=node;
+  edge?.finish(node);
   bins.forEach((items,i)=>{
    if(!items.length)return;
    const mesh=new T.InstancedMesh(...sets[i],items.length);

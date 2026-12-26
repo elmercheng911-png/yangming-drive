@@ -1,4 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
+import {loopBounds} from './loopVerges.js';
+import {loopFields,finishLayer,wornStripe} from './loopFinish.js';
 import {endWidth} from '../taroko/passWorks.js';
 import {canopyShadow} from '../ride/canopyShadow.js';
 import {coatRoad} from '../miyagi/game/roadOptics.js';
@@ -7,12 +9,13 @@ import {makeWear,tarFns,patina,pigment,wetLayer,addStuds} from './cineTar.js';
 // The asphalt, edge paint and cycle-route markings share one surface. Filter
 // the strip widths in metres so they don't break into dots on distant hills.
 function asphalt(U,north,taroko,danda,g){
+ const onLoop=!!loopBounds(g);
  const study=!!(north&&g.id==='coast'&&globalThis.cineKm);
  const detailed=study||globalThis.document?.documentElement?.hasAttribute('data-rtx-route');
  const wearField=study?makeWear():null;
  const mat=detailed?new T.MeshPhysicalMaterial({roughness:.86,side:T.DoubleSide,clearcoat:1}):
   new T.MeshStandardMaterial({roughness:.86,side:T.DoubleSide});
- mat.customProgramCacheKey=()=>(study?'cine-pavement':detailed?'tw2-aggregate-5':'tw2-r398-paved-3')+(north?'-north':'');
+ mat.customProgramCacheKey=()=>(study?'cine-pavement':detailed?'tw2-aggregate-5':'tw2-r398-paved-3')+(north?'-north':'')+(onLoop?'-loop-v3':'');
  if(danda){mat.defines={...mat.defines,DANDA:1};mat.userData.trailUniforms=U;mat.userData.soilWet=U.wet;mat.userData.soilSnow=U.snow;}
  if(taroko)mat.defines={...mat.defines,TAROKO:1};
  if(north)mat.defines={...mat.defines,NORTH_WEAR:1};
@@ -30,6 +33,7 @@ function asphalt(U,north,taroko,danda,g){
   }
   s.vertexShader='attribute vec3 layoutTW; varying vec3 tw; attribute vec4 lane; attribute vec3 wash; varying vec4 L; varying vec3 holes,P;\n'+s.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n tw=layoutTW; L=lane; holes=wash; P=position;');
+  if(onLoop)s.vertexShader='attribute vec4 loopSurface; varying vec4 vLoop;\n'+s.vertexShader.replace('tw=layoutTW;', 'vLoop=loopSurface; tw=layoutTW;');
   if(taroko)s.vertexShader='attribute vec2 eastCivil; varying vec2 vCivil;\n'+s.vertexShader.replace('tw=layoutTW;','tw=layoutTW;vCivil=eastCivil;');
   if(study)s.vertexShader='attribute vec2 spanC; varying vec2 roadSpan;\n'+s.vertexShader
     .replace('tw=layoutTW;', 'roadSpan=spanC;tw=layoutTW;');
@@ -37,6 +41,7 @@ function asphalt(U,north,taroko,danda,g){
   #ifdef TAROKO
   varying vec2 vCivil;
   #endif
+  ${onLoop?'varying vec4 vLoop;':''}
   varying vec3 tw; varying vec4 L; varying vec3 holes,P;
   uniform sampler2D tar,grit,mirrorMap;
   uniform float wet,snow,mirrorOn,rain,clockT;
@@ -220,6 +225,7 @@ vec3 trailEdge(vec3 p,sampler2D field){
    relief+=.003*silt-.008*pot-.005*steel;
    #endif
    ${study?patina:''}
+   ${onLoop?finishLayer:''}
    float blemish=(.53*noiseA.r+.23*roller.g+.24*noiseA.b);
    float flaking=(1.-smoothstep(.22,.355,blemish))*(.36+.52*closeGrain);
    float wear=clamp(.891+.144*(noiseB.b-.5)+.089*(noiseA.g-.5)
@@ -231,6 +237,7 @@ vec3 trailEdge(vec3 p,sampler2D field){
    wear*=1.-.20*valley*(1.-smoothstep(.27,.655,noiseA.b))-.85*steel;
    #endif
    ${study?pigment:''}
+   ${onLoop?wornStripe:''}
    if(local<.5){
     float open=x<0.?holes.x:holes.y;
     float branchless=1.-open;
@@ -649,6 +656,7 @@ export function pavement(scene,g,U){
   for(const t of g.galleries)for(let i=t.start;i<=t.end;i++)for(let j=0;j<3;j++)prop[6*i+2*j+1]=1;
   mesh.setAttribute('eastCivil',new T.BufferAttribute(prop,2))
  }
+ loopFields(g,mesh);
  const asphaltMesh=new T.Mesh(mesh,asphalt(U,!g.tpe&&!g.taroko&&!g.danda,g.taroko,g.danda,g));asphaltMesh.receiveShadow=true;road.add(asphaltMesh);if(g.danda)g.bindTrail(road,asphaltMesh.material,gaps);
  if(globalThis.cineKm&&g.id==='coast'){
   const offsets=new Float32Array(vertices.length/3*2).fill(-1);

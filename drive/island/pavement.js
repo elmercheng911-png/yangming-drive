@@ -1,3 +1,5 @@
+import {joinChengde} from './chengdeJoin.js';
+import {isCircuit,circuitKit,loopSector,loopBore} from './loopPaving.js';
 import {isRidge,ridgeSector,ridgeKit,ridgeSpan,ridgeAccess} from './ridgeWorks.js';
 import {summitSection} from '../taroko/passJunction.js';
 import {isPass,upperSpan,freeWorks} from '../taroko/passWorks.js';
@@ -87,7 +89,8 @@ function geometry(parent,sec,mat){
  return finish()
 }
 export function pavement(group,g,U){
- const works=g.passKit=passKit(U),ridge=ridgeKit(works);
+ const works=g.passKit=passKit(U),ridge=ridgeKit(works),circuit=circuitKit(works);
+ g.crossingCoat=circuit.deck;
  const mat=kit(),road=new T.Group(),active=new Map();group.add(road);road.name='台灣省道 · 近距離鋪面';
  let oldX=Infinity,oldZ=Infinity;
  const update=(cam,e)=>{
@@ -98,7 +101,7 @@ export function pavement(group,g,U){
   if(hypot(x-oldX,z-oldZ)<45)return;
   oldX=x;oldZ=z;
   const visible=g.sectors(x,z,1050);
-  for(const s of visible)if(!active.has(s))active.set(s,isRidge(s.road)?ridgeSector(road,s,ridge,g):(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
+  for(const s of visible)if(!active.has(s))active.set(s,isCircuit(s.road)?loopSector(road,s,circuit):isRidge(s.road)?ridgeSector(road,s,ridge,g):(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
   for(const [s,o] of active)if(!visible.has(s)){
    if(isRidge(s.road)||isPass(s.road)||summitSection(s))freeWorks(o);
    else{o.removeFromParent();for(const c of o.children)c.geometry.dispose()}
@@ -121,8 +124,8 @@ export function pavement(group,g,U){
  function enclosure(car,e){
   const h=g.near(car.x,car.z,18,car.y);
   e.bore=h?.tunnel?1:0;e.sunCover=e.bore;
-  if(h?.tunnel&&(isPass(h.road)||isRidge(h.road))){
-   const span=ridgeSpan(h.road,h.i)||upperSpan(h.road,h.i);
+  if(h?.tunnel&&(isPass(h.road)||isRidge(h.road)||isCircuit(h.road))){
+   const span=loopBore(h.road,h.i)||ridgeSpan(h.road,h.i)||upperSpan(h.road,h.i);
    if(span){
     const d=h.road.dist,m=d[h.i]+(d[h.i+1]-d[h.i])*h.t;
     const depth=min(m-d[span.start],d[span.end]-m);
@@ -158,7 +161,13 @@ export function approachSurface(group,geo,graph,zone){
     const lead=passSector(group,{road:r,first:0,last:points.length-1},geo.passKit,geo);
     lead.name='天祥跨區・'+(inbound?'太魯閣':'關原')+'方向';
     geo.lateralJoin={dist:dist.at(-1),points,widths}
-   }else geometry(group,{road:r,first:0,last:points.length-1},mat??=kit());
+   }else{
+    const extension=geometry(group,{road:r,first:0,last:points.length-1},mat??=kit());
+    if(inbound&&p.id==='seam-chengde'){
+     const host=geo.lookup?.get('is-taipei_1_203')??geo.roads?.find(e=>e.id==='is-taipei_1_203');
+     joinChengde(extension,host,geo.crossingCoat)
+    }
+   }
   }
  }
 }
