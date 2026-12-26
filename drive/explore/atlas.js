@@ -83,7 +83,7 @@ export function mountAtlas(game,roam){
   </header>
   <section class="ra-side">
    <div class="ra-area"><select aria-label="瀏覽地區" id="ra-zone"></select><button id="ra-switch">切換地區</button></div>
-   <select id="island-routes" aria-label="選擇環島與山線導覽" style="width:100%;background:#193c43;color:#ffdd9e;font-size:14px;border:1px solid #527575;border-radius:7px;padding:7px"><option value="">環島與山線導覽…</option><option value="ring">順時針環島</option><option value="back">逆時針環島</option><option value="northToLishan">北橫到梨山</option><option value="wuling">花蓮 → 天祥 → 武嶺（模擬）</option><option value="centralFull">中橫（便道管制）</option><option value="newCentral">新中橫</option><option value="n18">阿里山公路</option><option value="cross20">南橫（管制）</option><option value="southLink">南迴</option></select>
+   <select id="island-routes" aria-label="選擇環島與山線導覽" style="width:100%;background:#193c43;color:#ffdd9e;font-size:14px;border:1px solid #527575;border-radius:7px;padding:7px"><option value="">環島與山線導覽…</option><option value="ring">順時針環島</option><option value="back">逆時針環島</option><option value="northToLishan">北橫到梨山</option><option value="ridge">武嶺 → 小風口 → 梨山</option><option value="wuling">花蓮 → 天祥 → 武嶺（模擬）</option><option value="centralFull">中橫（便道管制）</option><option value="newCentral">新中橫</option><option value="n18">阿里山公路</option><option value="cross20">南橫（管制）</option><option value="southLink">南迴</option></select>
    <label class="ra-search">${icons.search}<input id="ra-find" type="search" placeholder="搜尋目的地" aria-label="搜尋目的地" autocomplete="off" spellcheck="false"></label>
    <div class="ra-dest"><span>目的地</span><span id="ra-count"></span></div>
    <div id="ra-list"></div>

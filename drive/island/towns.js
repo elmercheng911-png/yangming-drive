@@ -145,13 +145,19 @@ function buildTile(rows,x,z,g,material){
   }
  };
  for(const [uid,lx,lz,y,low,high,kind,height,levels,src,minH,wallHex,roofHex,pitched,loops] of rows[0]){
+  if(g.ridgePlacesCovered?.(x+lx*.1,z+lz*.1)||g.ridgeTownId?.(uid))continue;
   const geom=shape(loops),id=hash(uid),iron=kind===1||kind===2;
   const c=new T.Color(wallHex||walls[id%walls.length]),roof=iron||pitched?roofs:tops;
   const cap=new T.Color(roofHex||roof[(id>>>9)%roof.length]);
   const ground=y*.1,r=g.near(x+lx*.1,z+lz*.1,34);
   const shift=r&&!r.bridge&&!r.tunnel&&abs(r.y-ground)<3.4?(r.y-ground)*max(0,1-max(0,r.d-r.w*.5-4)/22):0;
   const base=ground+shift+minH*.1,top=ground+shift+height*.1;
-  const foot=min(low*.1-.75,base-.5);
+  let foot=min(low*.1-.75,base-.5);
+  if(!minH&&g.ground&&(r?.road.id==='is-cross8_2632_4237'||r?.road.id==='is-hehuan_0_14')){
+   for(const p of geom.rings[0]){
+    const actual=g.ground(x+p.x,z+p.y);if(Number.isFinite(actual))foot=min(foot,actual-1.22)
+   }
+  }
   if(!minH)band(geom,foot,base,c.clone().multiplyScalar(.66),c.clone().multiplyScalar(.36));
   const ring=geom.rings[0],gable=pitched&&geom.rings.length===1&&ring.length===4;
   const eave=gable?top-min(1.22,(top-base)*.15):!iron&&height>38?top-.17:top;
@@ -191,6 +197,7 @@ function buildTile(rows,x,z,g,material){
   }
  }
  for(const [uid,lx,lz,cy,bike,loops,spaces] of rows[1]){
+  if(g.ridgePlacesCovered?.(x+lx*.1,z+lz*.1)||g.ridgeTownId?.(uid))continue;
   const geom=shape(loops),tarmac=new T.Color(0x676762),curb=new T.Color(0x797b75);
   const {at,tilt}=lotPlane(g,x,z,geom,lx*.1,lz*.1,cy*.1,spaces);
   const start=xyz.length/3;

@@ -1,3 +1,4 @@
+import {isRidge,ridgeSector,ridgeKit,ridgeSpan,ridgeAccess} from './ridgeWorks.js';
 import {summitSection} from '../taroko/passJunction.js';
 import {isPass,upperSpan,freeWorks} from '../taroko/passWorks.js';
 import {passKit,passSector} from '../taroko/passRoad.js';
@@ -86,7 +87,7 @@ function geometry(parent,sec,mat){
  return finish()
 }
 export function pavement(group,g,U){
- const works=g.passKit=passKit(U);
+ const works=g.passKit=passKit(U),ridge=ridgeKit(works);
  const mat=kit(),road=new T.Group(),active=new Map();group.add(road);road.name='台灣省道 · 近距離鋪面';
  let oldX=Infinity,oldZ=Infinity;
  const update=(cam,e)=>{
@@ -97,9 +98,9 @@ export function pavement(group,g,U){
   if(hypot(x-oldX,z-oldZ)<45)return;
   oldX=x;oldZ=z;
   const visible=g.sectors(x,z,1050);
-  for(const s of visible)if(!active.has(s))active.set(s,(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
+  for(const s of visible)if(!active.has(s))active.set(s,isRidge(s.road)?ridgeSector(road,s,ridge,g):(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
   for(const [s,o] of active)if(!visible.has(s)){
-   if(isPass(s.road)||summitSection(s))freeWorks(o);
+   if(isRidge(s.road)||isPass(s.road)||summitSection(s))freeWorks(o);
    else{o.removeFromParent();for(const c of o.children)c.geometry.dispose()}
    active.delete(s)
   }
@@ -110,6 +111,7 @@ export function pavement(group,g,U){
   if(h.d<h.w/2-4||(!h.bridge&&!h.tunnel&&!(h.y>290&&h.w<12))||r.dist[i]<9||r.dist.at(-1)-r.dist[i]<9)return [];
   const u=profile(r,i),v=profile(r,i+1),a=[];
   for(const d of [-1,1]){
+   if(ridgeAccess(r,i,d))continue;
    const [x,,z]=u.pt(d*(u.w+.15),0),[b,,c]=v.pt(d*(v.w+.15),0),dx=b-x,dz=c-z;
    if(dx*dx+dz*dz>.01)a.push({x,z,dx,dz,lenSq:dx*dx+dz*dz,w:.15})
   }
@@ -119,8 +121,8 @@ export function pavement(group,g,U){
  function enclosure(car,e){
   const h=g.near(car.x,car.z,18,car.y);
   e.bore=h?.tunnel?1:0;e.sunCover=e.bore;
-  if(h?.tunnel&&isPass(h.road)){
-   const span=upperSpan(h.road,h.i);
+  if(h?.tunnel&&(isPass(h.road)||isRidge(h.road))){
+   const span=ridgeSpan(h.road,h.i)||upperSpan(h.road,h.i);
    if(span){
     const d=h.road.dist,m=d[h.i]+(d[h.i+1]-d[h.i])*h.t;
     const depth=min(m-d[span.start],d[span.end]-m);

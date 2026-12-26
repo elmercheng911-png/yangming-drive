@@ -7,6 +7,7 @@ import {hLight,upperCover} from '../taroko/valley.js';
 import {loadDEM} from './tiles.js';
 import {materials,tree,grove,scrub,fern,bamboo,tussock,random,palette} from '../ride/forest-plants.js';
 import {conifer} from '../ride/avenue.js';
+import {ridgeLoad,ridgeForest,crownContact} from './ridgeFlora.js';
 
 const {abs,hypot,min,max,floor,cos,sin,imul}=Math;
 const clamp=t=>max(0,min(1,t)),smooth=t=>(t=clamp(t),t*t*(3-2*t));
@@ -20,14 +21,16 @@ function hash(a,b){
 }
 function material(U,g){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide});
+ const ridgeEnabled=m.userData.ridgeEnabled={value:0};
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U,{liwuSky:{value:g.liwuSky}});
-  s.vertexShader='attribute float flooded;varying vec3 islandW;varying float shore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  Object.assign(s.uniforms,U,{liwuSky:{value:g.liwuSky},ridgeEnabled});
+  s.vertexShader='attribute float flooded;attribute float crownShade;varying float canopyAO;varying vec3 islandW;varying float shore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    islandW=(modelMatrix*vec4(position,1.)).xyz;
    shore=flooded;
+   canopyAO=crownShade;
   `);
-  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;uniform sampler2D grit,billow,rockMap;uniform float clockT,wet,snow;\n'+s.fragmentShader
+  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;varying float canopyAO;uniform float ridgeEnabled;uniform sampler2D grit,billow,rockMap;uniform float clockT,wet,snow;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 fieldUV=islandW.xz;
@@ -51,6 +54,10 @@ function material(U,g){
     baseTint*=mix(1.,tangle,distant*forest);
     baseTint=mix(baseTint,mix(baseTint,block,.63),rocky);
     ${upperCover}
+    float woodlot=ridgeEnabled*canopyAO*(1.-lake)*(1.-.76*rocky);
+    vec3 litter=baseTint*vec3(.74,.80,.76);
+    vec3 standTint=vec3(.031,.064,.037)*(.57+.62*crowns.r+.36*stand.b);
+    baseTint=mix(baseTint,mix(litter,standTint,.83*smoothstep(510.,970.,depthToEye)),woodlot);
     baseTint*=1.-.18*wet;
     baseTint=mix(baseTint,vec3(.71,.76,.8),snow*(.92-.81*rocky)*(.72+.27*soil.b));
     vec2 swell=fieldUV*vec2(.026,.037);
@@ -71,7 +78,7 @@ function material(U,g){
     normal=normalize(normal+mat3(viewMatrix)*vec3(perturb.x,0.,perturb.y));
    `);
  };
- m.customProgramCacheKey=()=>'island-terrain-2';
+ m.customProgramCacheKey=()=>'island-terrain-ridge';
  return m;
 }
 // Numeric classes come directly from closed OSM polygons. Unknown cells
@@ -203,12 +210,14 @@ function patch(cell,site,material){
  const count=P*P+4*P;
  const xyz=new Float32Array(count*3),rgb=new Float32Array(count*3),water=new Float32Array(count);
  const elev=new Float32Array(P*P),classId=new Uint8Array(P*P),indices=[];
+ const ao=new Float32Array(count);
  for(let j=0;j<P;j++)for(let i=0;i<P;i++){
   const id=i+P*j;
   const pt=site.point(x+i*step,z+j*step,step);
   xyz[3*id]=i*step;xyz[3*id+1]=pt.y;xyz[3*id+2]=j*step;
   elev[id]=pt.source;
   classId[id]=pt.surface;
+  if(site.ridge&&step<=40)ao[id]=crownContact(site.ridge,x+i*step,z+j*step,pt.surface)*smooth((pt.edge-1)/4.5);
   water[id]=(pt.surface===6||pt.surface===7)&&pt.edge>1?1:0;
   if(i&&j)indices.push(id-P-1,id-1,id,id-P-1,id,id-P);
  }
@@ -240,7 +249,7 @@ function patch(cell,site,material){
   for(let i=0;i<P;i++){
    const id=[i,n*P+i,i*P,i*P+n][d],v=cursor++;
    for(let c=0;c<3;c++){xyz[3*v+c]=xyz[3*id+c];rgb[3*v+c]=rgb[3*id+c]}
-   xyz[3*v+1]-=skirt;water[v]=water[id];
+   xyz[3*v+1]-=skirt;water[v]=water[id];ao[v]=ao[id];
    if(i){
     const a=id-(d<2?1:P);
     if(d===0||d===3)indices.push(a,id,v,a,v,v-1);
@@ -251,6 +260,7 @@ function patch(cell,site,material){
  const geom=new T.BufferGeometry();
  geom.setAttribute('position',new T.BufferAttribute(xyz,3));geom.setIndex(site.cuts(x,z,size,xyz,indices));
  geom.setAttribute('color',new T.BufferAttribute(rgb,3));
+ geom.setAttribute('crownShade',new T.BufferAttribute(ao,1));
  geom.setAttribute('flooded',new T.BufferAttribute(water,1));geom.computeVertexNormals();
  // Do not let the downward returns create visible dark seams at tile boundaries.
  const normal=geom.attributes.normal;
@@ -477,7 +487,7 @@ export function makeTerrain(group,g,U){
  async function prime(x,z,q=2,background=false){
   const token=++serial,key=loadedKey(x,z,q);
   wanted=key;
-  const [dem,cover]=await source;
+  const [[dem,cover],ridge]=await Promise.all([source,ridgeLoad(x,z)]);
   const range=[9200,12100,16000][q];
   await Promise.all([dem.prefetch(x,z,range),cover.prefetch(x,z,range)]);
   if(token!==serial)return;
@@ -485,9 +495,18 @@ export function makeTerrain(group,g,U){
    site=landscape(g,dem,cover);
    g.ground=site.ground;
    const nativeGroup=new T.Group();holder.add(nativeGroup);
-   const legacyWoods=vegetation(nativeGroup,site,U,g),special=g.liwuforest?.(holder,g,site.ground,U,null,site);
-   woods=(x,y,z,e,q)=>{nativeGroup.visible=!special?.({x,y,z},e,q);if(nativeGroup.visible)legacyWoods(x,y,z,e,q)};
+   const liwu=new T.Group();holder.add(liwu);
+   const legacyWoods=vegetation(nativeGroup,site,U,g),special=g.liwuforest?.(liwu,g,site.ground,U,null,site);
+   const western=ridgeForest(holder,g,site);
+   woods=(x,y,z,e,q)=>{
+    const enabled=western({x,y,z},e,q);
+    groundMat.userData.ridgeEnabled.value=enabled?1:0;
+    liwu.visible=!enabled;
+    nativeGroup.visible=!enabled&&!special?.({x,y,z},e,q);
+    if(nativeGroup.visible)legacyWoods(x,y,z,e,q)
+   };
   }
+  if(ridge)site.ridge=ridge;
   box=key;stats.loaded=true;stats.lastError='';
   request(x,z,q);build(9,true);stats.ready=true;
   // When riding up the gorge there is a second local coordinate system beyond

@@ -1,6 +1,8 @@
 {
-  "build": "ridge-20261226-01",
+  "build": "lishan-20261226-02",
   "previous": "1246cc4fe9ff0d85d2e58ec8282cdfc966eb646b",
   "entry": "./drive/",
-  "vehicles": 22
+  "vehicles": 22,
+  "stations": 23,
+  "defaultPlan": "ridge"
 }

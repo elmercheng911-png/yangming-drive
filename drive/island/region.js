@@ -52,7 +52,12 @@ export async function load(){
   return {road,i,t:u,d:hypot(x-best.x-dx*u,z-best.z-dz*u),y:best.y+dy*u,w:road.widths[i]+(road.widths[i+1]-road.widths[i])*u,
    bridge:road.flags[i]==='1',tunnel:road.flags[i]==='2',yaw:atan2(dx,-dz)}
  };
- g.isPaved=(x,z)=>{const h=g.near(x,z,16,g.deck);return !!h&&h.d<=h.w*.5+.36};
+ g.isPaved=(x,z)=>{const h=g.near(x,z,16,g.deck);if(!h)return false;
+  if(h.road.id==='is-dayuling_0_1'){
+   const [a,,b]=h.road.points[h.i],[u,,v]=h.road.points[h.i+1];
+   if((x-a)*(v-b)>(z-b)*(u-a))return h.d<=h.w*.5+.36+2.12*(h.i?1-h.t:h.t)
+  }
+  return h.d<=h.w*.5+.36};
  g.height=(x,z)=>{
   const h=g.near(x,z,29,g.deck);
   if(!h)return g.ground?.(x,z)??g.deck??0;
@@ -93,6 +98,9 @@ export async function load(){
   g.upperCleared=(x,z)=>!!(g.parkClear?.(x,z)||g.streamClear?.(x,z));
   fn.push(await (await import('./headwaters.js')).streams(group,g,U));
   fn.push((await import('./summit.js')).pass(group,g,U));
+  fn.push((await import('./ridgePlaces.js')).ridgePlaces(group,g,U));
+  fn.push((await import('./ridgeTown.js')).ridgeTown(group,g));
+  fn.push((await import('./ridgeTurn.js')).ridgeTurn(group,g));
   g.towns=(await import('./towns.js')).makeTowns;
   g.terrain=(await import('./terrain.js')).makeTerrain;
   if(g.terrain){const u=g.terrain(group,g,U);fn.push(u);world.prime=u.prime}

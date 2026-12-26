@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>陽明山騎行｜自由探索</title>
-<meta name="description" content="從花蓮騎上武嶺，深入丹大林道，或沿海岸環島。選擇機車、汽車與拖車頭，在台灣與日本自由駕駛。">
-<meta name="release" content="ridge-20261226-01">
-<meta name="theme-color" content="#0a1b19"><meta property="og:image" content="https://elmercheng911-png.github.io/yangming-drive/ridge.jpg">
+<meta name="description" content="由武嶺經小風口、大禹嶺前往梨山，或探索花蓮、丹大林道與環島路網。選擇機車、汽車與拖車頭，在台灣與日本自由駕駛。">
+<meta name="release" content="lishan-20261226-02">
+<meta name="theme-color" content="#0a1b19"><meta property="og:image" content="https://elmercheng911-png.github.io/yangming-drive/lishan.jpg">
 <link rel="icon" href="drive/ride-192.png"><link rel="apple-touch-icon" href="drive/ride-180.png">
 <link rel="manifest" href="drive/manifest.webmanifest">
 <script>
 const original=new URLSearchParams(location.search);
 if(['area','plan','garage','vehicle','at','trail','trip','rtx'].some(k=>original.has(k)))location.replace('./drive/'+location.search+location.hash);
-else if(location.search)location.replace('./classic.html'+location.search+location.hash);
+else if(['r','compare','v','q','s','h','w'].some(key=>original.has(key)))location.replace('./classic.html'+location.search+location.hash);
 </script>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#fffefa;background:#091914;font:16px/1.5 "Microsoft JhengHei UI","PingFang TC",system-ui,sans-serif}
@@ -44,12 +44,12 @@ footer{flex-wrap:wrap;font-size:13px;color:#e0e4dc;border-top:1px solid #ffffff3
 @media(max-width:700px){body{padding:24px 5.6vw max(15px,env(safe-area-inset-bottom))}body:before{background:linear-gradient(#051711aa,#08181238 17%,#04120edb 50%,#041511f7 100%)}#photo{height:58vh;object-position:center top}.brand{font-size:17px;gap:7px}.brand svg{width:33px}nav{font-size:13px;gap:12px}nav a:first-child{display:none}main{padding:18vh 0 36px}h1{font-size:clamp(30px,8.5vw,50px);margin:12px 0}#desc{font-size:15px;margin-bottom:23px}.tag{font-size:13px}.actions a{height:50px;font-size:15px}.actions #go{font-size:16px}.quick{gap:7px;margin-bottom:18px}.quick button{padding:7px 13px}footer{gap:9px;font-size:12px}.pick{gap:10px;padding-left:14px}}
 @media(max-height:550px){body{padding:15px 5vw}main{padding:16px 0}h1{font-size:34px;margin:6px 0}#desc{font-size:14px;margin:0 0 10px}.pick{padding:7px 12px}.actions{margin:8px 0}.actions a{height:42px}.quick{margin-bottom:10px}footer{padding-top:10px}header{font-size:14px}.tag{font-size:12px}}
 </style></head><body>
-<img id="photo" src="ridge.jpg" alt="" fetchpriority="high">
+<img id="photo" src="lishan.jpg" alt="" fetchpriority="high">
 <header><a class="brand" href="./"><svg viewBox="0 0 46 35" aria-hidden="true"><path d="m1 26 13-18 5 7 8-12 17 23M9 26l10-11 4 5 4-4 8 10M5 32h11q15-4 8-9m5 9h12"/></svg>陽明山騎行</a><nav><a href="credits.html#guide">操作說明</a><a href="classic.html">舊版小油坑 ↗</a></nav></header>
 <main><div class="tag" id="road"></div><h1 id="title"></h1><p id="desc"></p>
 <form onsubmit="return false">
 <label class="pick"><span>選擇路段</span><select id="dest" aria-label="路線與出發地"></select><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></label>
-<div class="actions"><a id="go" href="drive/?area=taroko&amp;plan=wuling&amp;vehicle=cb200x"><span>直接出發</span><svg viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a><a id="garage" href="drive/?garage=1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12H2Zm4 0V10h12v10M6 13h12m-12 3h12"/></svg>車庫 · 22 款</a></div>
+<div class="actions"><a id="go" href="drive/?area=island&amp;road=is-hehuan_0_14&amp;plan=ridge&amp;dir=west&amp;at=10159&amp;vehicle=cb200x&amp;v=1"><span>直接出發</span><svg viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a><a id="garage" href="drive/?garage=1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12H2Zm4 0V10h12v10M6 13h12m-12 3h12"/></svg>車庫 · 22 款</a></div>
 <label class="mode"><input type="checkbox" id="eco">省電畫質（手機建議）</label>
 </form>
 </main>
@@ -221,6 +221,14 @@ const routes=[
   "從北海岸出發，停穩車輛後可參觀住宅。",
   "coast&vehicle=actros&home=space&trailer=1&v=0",
   "space"
+ ],
+ [
+  "高山公路",
+  "武嶺 → 梨山",
+  "台 14 甲・台 8　40.2 km",
+  "從武嶺下山，經小風口，在大禹嶺左轉穿過合歡山隧道，沿中橫前往梨山。",
+  "island&road=is-hehuan_0_14&plan=ridge&dir=west&at=10159",
+  "lishan"
  ]
 ]
 ;
@@ -229,12 +237,14 @@ const phone=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|iPad|Android/i.
 eco.checked=phone;
 let group;
 routes.forEach(([g,name],i)=>{if(!group||group.label!==g){group=document.createElement('optgroup');group.label=g;sel.append(group)}group.append(new Option(name,i))});
+const selected=routes.findIndex(r=>r[4].includes('plan=ridge'));
+sel.value=String(selected);
 const chips=document.querySelector('.quick');
-for(const [i,name] of [[0,'花蓮到武嶺'],[8,'丹大林道'],[11,'七彩湖'],[4,'故宮到金山'],[12,'環島'],[19,'日本宮城'],[20,'移動住宅']]){
+for(const [i,name] of [[selected,'武嶺到梨山'],[0,'花蓮到武嶺'],[8,'丹大林道'],[11,'七彩湖'],[4,'故宮到金山'],[12,'環島'],[19,'日本宮城'],[20,'移動住宅']]){
  const b=document.createElement('button');b.textContent=name;b.dataset.idx=i;b.onclick=()=>{sel.value=i;update()};chips.append(b)
 }
 function update(){
- const [,name,road,desc,params,photo]=routes[+sel.value]||routes[0];
+ const [,name,road,desc,params,photo]=routes[+sel.value]||routes[selected];
  el('title').textContent=name;el('road').textContent=road;el('desc').textContent=desc;
  el('photo').src=(photo||'ridge')+'.jpg';
  const p=new URLSearchParams('area='+params);

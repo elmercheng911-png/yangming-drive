@@ -156,7 +156,10 @@ export function passSector(parent,sec,mats,g){
    const h=gallery?.62:tube?min(1,max(.23,min(p.m-start,end-p.m)/5)):0;
    const joint=bridge?min(p.m-start,end-p.m):100;
    for(const d of [-1,0,1]){
-    vertices.push(...p.pt(d*p.w,.045));
+    // At the outer edge of the existing T, fill in the paved apron from
+    // the original control points. No widening of the lane, nor road graph edits.
+    const extraPave=r.id===fork&&d===-1&&p.m>1&&p.m<length-1?2.12:0;
+    vertices.push(...p.pt(d*(p.w+extraPave),.045));
     track.push(d*p.w,p.m,p.w,h);extra.push(bridge?1:0,mark(p),joint)
    }
   }
