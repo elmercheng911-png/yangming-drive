@@ -1,3 +1,4 @@
+import {edgePortal,frontages} from './eastWorks.js';
 // Tunnel and avalanche-shelter sections rebuilt along the two existing game axes.
 // No baked imagery. Centrelines and mapped portal limits: OSM contributors, ODbL.
 // Lining sections, deck details, fixtures and lighting are illustrative.
@@ -52,7 +53,7 @@ export function sectionMesh(node,mats){
    for(const [attr,a,n]of [['position',v,3],['uv',uv,2],['color',c,3]])geo.setAttribute(attr,new T.Float32BufferAttribute(a,n));
    geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
    const mesh=new T.Mesh(geo,mats[k]);mesh.castShadow=k!==3;mesh.receiveShadow=k!==3;
-   mesh.name=['清水混凝土','鍍鋅鋼板','隧道襯砌','反光標與燈具','洞體岩盤'][k];node.add(mesh)
+   mesh.name=['清水混凝土','鍍鋅鋼板','隧道襯砌','反光標與燈具','洞體岩盤','谷園 ‧ 菱格擋土牆'][k];node.add(mesh)
   });
   return node
  }
@@ -76,7 +77,16 @@ function shade(k,U){
     float runoff=smoothstep(.57,.78,dark+.07*pore);
     float seamDist=abs(fract(twArc.x/5.85+.5)-.5)*5.85;
     float seam=(1.-smoothstep(.009,.024,seamDist))*fade;
-    ${k===4?`
+    ${k===5?`
+     // Recessed diamond joint pattern in a continuous wall. No floating plaques.
+     vec2 cell=abs(fract(vec2(twArc.x+twArc.y,twArc.x-twArc.y)*1.62+.009*pore)-.5);
+     float groove=max(cell.x,cell.y);
+     float bed=smoothstep(.443,.498,groove);
+     float lime=smoothstep(.25,.91,.37*dark+.36*pore+.47*lateral);
+     float moss=smoothstep(.25,.91,runoff*.65+abs(twArc.y-.61)*.79);
+     diffuseColor.rgb*=vec3(.58+.57*lime+.25*lateral-.12*bed*fade-.18*wet)*mix(vec3(1.),vec3(.47,.5,.34),moss);
+     diffuseColor.rgb+=vec3(.04,.035,.027)*smoothstep(.3,.445,groove)*(1.-bed)*fade;
+    `:k===4?`
      vec2 slope=vec2(rp.x-.72*rp.y,twLocal.y+.25*rp.x);
      vec3 strata=texture2D(rockMap,slope*.147).rgb;
      float vein=smoothstep(.40,.50,abs(fract(slope.y*.55+.43*lateral+.14*dark)-.5));
@@ -120,6 +130,7 @@ function shade(k,U){
  return m
 }
 export function worksMaterials(U){return [0,1,2,3,4].map(k=>shade(k,U))}
+export function guYuanMaterial(U){return shade(5,U)}
 export function frame(p,v1,v2,w,m){
  const [x,y,z]=p;
  const dx=v2[0]-v1[0],dz=v2[2]-v1[2],len=hypot(dx,dz)||1,c=-dz/len,s=dx/len;
@@ -199,7 +210,7 @@ function gallery(G,a,b,s,side){
 export function tunnelPiece(G,a,b,span,entrance,exit,nearRock=true,side=1){
  if(span.kind==='gallery'){gallery(G,a,b,span,side);return}
  const {quad,band,box}=G;
- const urban=span.name==='嘉新路地下道',steps=urban?1:24;
+ const urban=span.name==='嘉新路地下道',steps=urban?1:span.liwu&&frontages[span.id]?32:24;
  const shell=urban?0:2;
  const h=urban?5.92:2.58,top=6.63;
  const arc=j=>PI*j/steps;
@@ -247,6 +258,7 @@ export function tunnelPiece(G,a,b,span,entrance,exit,nearRock=true,side=1){
  }
  for(const [p,sign,show] of [[a,-1,entrance],[b,1,exit]]){
   if(!show)continue;
+  if(sign===-1&&span.liwu&&frontages[span.id]){edgePortal(G,a,b,span);continue}
   const deep=tween(a,b,p.m+.46*sign),back=tween(a,b,p.m-1.18*sign);
   // Recessed inner ring, deep return, and full closure between the two shells.
   const ring=(q,i,k)=>q.pt(u(q,i)+k*cos(arc(i)),dy(i)+k*(urban?1:sin(arc(i))));
@@ -281,7 +293,9 @@ export function portalSign(group,span,a,b,forward=true){
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
  const plaque=new T.Mesh(new T.PlaneGeometry(2.84,.532),new T.MeshStandardMaterial({map,roughness:.74}));
  const at=d=>tween(a,b,forward?a.m-d:b.m+d);
- plaque.userData.localSign=true;plaque.name=span.name;plaque.position.set(...at(.51).pt(0,7.04));plaque.lookAt(...at(1.08).pt(0,7.04));
+ const special=forward&&span.liwu&&frontages[span.id],py=special?special.cap-.92:7.04;
+ if(special?.plain){map.dispose();plaque.geometry.dispose();plaque.material.dispose();return}
+ plaque.userData.localSign=true;plaque.name=span.name;plaque.position.set(...at(.51).pt(0,py));plaque.lookAt(...at(1.08).pt(0,py));
  group.add(plaque)
 }
 export function freeWorks(group){

@@ -1,3 +1,4 @@
+import {pinStart} from './explore/pickRoad.js';
 import {houseTour} from './garage/home.js';
 import {updateNetworkFleet} from './garage/districtFleet.js';
 import {entryMaterials} from './jinshan/entryMaterials.js';
@@ -179,6 +180,7 @@ const stats={fps:0},game={geo:guide(),climate,car,cam,state,stats,reset,r,scene,
  get capability(){return {...capability}},
  toggleRTX(){setRTX(!state.rtx);resize();}};
 if((coast||japan)&&query.has('m')&&!query.has('at'))car.reset(trialSpawn(first,first.stations,Math.max(0,Math.min(+query.get('m')||0,first.stations.at(-1)-.1))));
+if((!trial||fullRoute)&&!query.has('at')&&query.has('pin'))pinStart(graph,query,guide(),car,state);
 if(area.world.prime)await area.world.prime(car.x,car.z,state.q);
 if(trial)game.trial=createHelmetTrial(game,fullRoute);
 const controls=setup(game,resize);game.controls=controls;game.getArea=()=>area;
@@ -220,7 +222,7 @@ for (const b of document.querySelectorAll('[data-region] button[data-region]')){
   if(game.links&&b.dataset.region!=='miyagi'){game.links.visit(b.dataset.region);return}
   const url=new URL(location.href),p=url.searchParams;
   p.delete('trip');
-  for(const k of ['s','m','at','look','dest','soil','lake','walk','side','gorge','trail','r','mirror','clean','tour','garage'])p.delete(k);
+  for(const k of ['s','m','at','pin','pos','pick','flip','plan','dir','look','dest','soil','lake','walk','side','gorge','trail','r','mirror','clean','tour','garage'])p.delete(k);
   p.set('area',b.dataset.region);
   p.set('vehicle',state.choosing?state.inspect:car.vehicle);
   p.set('v',state.view);
@@ -231,7 +233,7 @@ for (const b of document.querySelectorAll('[data-region] button[data-region]')){
  };
 }
 game.trial?.mount();
-if(island&&query.get('dir')==='west'&&(query.get('plan')==='ring'||['is-cross8_4591_7879','is-cross8_4237_4591','is-hehuan_0_14','is-cross8_2632_4237','is-dayuling_0_1'].includes(first.current?.id))){
+if(island&&!query.has('pin')&&query.get('dir')==='west'&&(first.current?.id?.startsWith('is-n18_')||query.get('plan')==='ring'||['is-cross8_4591_7879','is-cross8_4237_4591','is-hehuan_0_14','is-cross8_2632_4237','is-dayuling_0_1'].includes(first.current?.id))){
  const i=Math.max(0,first.stations.findIndex(n=>n>+query.get('at'))-1),d=first.laneOffset(i);
  car.reset({x:car.x-2*d*Math.cos(car.yaw),y:car.y,z:car.z-2*d*Math.sin(car.yaw),yaw:car.yaw+Math.PI});state.reversed=true;
 }

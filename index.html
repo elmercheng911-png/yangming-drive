@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>陽明山騎行｜自由探索</title>
-<meta name="description" content="由武嶺經小風口、大禹嶺前往梨山，或探索花蓮、丹大林道與環島路網。選擇機車、汽車與拖車頭，在台灣與日本自由駕駛。">
-<meta name="release" content="ring-20261227-02">
+<meta name="description" content="大禹嶺到天祥、水里經塔塔加到阿里山，環島地圖可自由選點出發。選擇機車、汽車與拖車頭，在台灣與日本自由駕駛。">
+<meta name="release" content="liwu-alishan-20261227-03">
 <meta name="theme-color" content="#0a1b19"><meta property="og:image" content="https://elmercheng911-png.github.io/yangming-drive/lishan.jpg">
 <link rel="icon" href="drive/ride-192.png"><link rel="apple-touch-icon" href="drive/ride-180.png">
 <link rel="manifest" href="drive/manifest.webmanifest">
@@ -43,14 +43,18 @@ footer{flex-wrap:wrap;font-size:13px;color:#e0e4dc;border-top:1px solid #ffffff3
 :focus-visible{outline:3px solid #fff4cb;outline-offset:4px}
 @media(max-width:700px){body{padding:24px 5.6vw max(15px,env(safe-area-inset-bottom))}body:before{background:linear-gradient(#051711aa,#08181238 17%,#04120edb 50%,#041511f7 100%)}#photo{height:58vh;object-position:center top}.brand{font-size:17px;gap:7px}.brand svg{width:33px}nav{font-size:13px;gap:12px}nav a:first-child{display:none}main{padding:18vh 0 36px}h1{font-size:clamp(30px,8.5vw,50px);margin:12px 0}#desc{font-size:15px;margin-bottom:23px}.tag{font-size:13px}.actions a{height:50px;font-size:15px}.actions #go{font-size:16px}.quick{gap:7px;margin-bottom:18px}.quick button{padding:7px 13px}footer{gap:9px;font-size:12px}.pick{gap:10px;padding-left:14px}}
 @media(max-height:550px){body{padding:15px 5vw}main{padding:16px 0}h1{font-size:34px;margin:6px 0}#desc{font-size:14px;margin:0 0 10px}.pick{padding:7px 12px}.actions{margin:8px 0}.actions a{height:42px}.quick{margin-bottom:10px}footer{padding-top:10px}header{font-size:14px}.tag{font-size:12px}}
+.subnav{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+#mapStart{display:inline-flex;align-items:center;gap:9px;color:#ffdaa1;font-weight:650;font-size:16px;padding:9px 0;text-decoration:none}
+#mapStart:hover{color:white;text-decoration:underline}#mapStart svg{flex-shrink:0}
+@media(max-width:376px){#mapStart{font-size:14px;gap:5px}.subnav{gap:5px}.mode{font-size:13px}}
 </style></head><body>
-<img id="photo" src="lishan.jpg" alt="" fetchpriority="high">
+<img id="photo" src="liwu.jpg" alt="" fetchpriority="high">
 <header><a class="brand" href="./"><svg viewBox="0 0 46 35" aria-hidden="true"><path d="m1 26 13-18 5 7 8-12 17 23M9 26l10-11 4 5 4-4 8 10M5 32h11q15-4 8-9m5 9h12"/></svg>陽明山騎行</a><nav><a href="credits.html#guide">操作說明</a><a href="classic.html">舊版小油坑 ↗</a></nav></header>
 <main><div class="tag" id="road"></div><h1 id="title"></h1><p id="desc"></p>
 <form onsubmit="return false">
 <label class="pick"><span>選擇路段</span><select id="dest" aria-label="路線與出發地"></select><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></label>
-<div class="actions"><a id="go" href="drive/?area=island&amp;road=is-hehuan_0_14&amp;plan=ridge&amp;dir=west&amp;at=10159&amp;vehicle=cb200x&amp;v=1"><span>直接出發</span><svg viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a><a id="garage" href="drive/?garage=1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12H2Zm4 0V10h12v10M6 13h12m-12 3h12"/></svg>車庫 · 22 款</a></div>
-<label class="mode"><input type="checkbox" id="eco">省電畫質（手機建議）</label>
+<div class="actions"><a id="go" href="drive/?area=island&amp;road=is-cross8_4237_4591&amp;at=15&amp;dest=taroko-10018&amp;vehicle=cb200x&amp;v=1"><span>直接出發</span><svg viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a><a id="garage" href="drive/?garage=1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12H2Zm4 0V10h12v10M6 13h12m-12 3h12"/></svg>車庫 · 22 款</a></div>
+<div class="subnav"><a id="mapStart" href="drive/?area=tpe&amp;s=5&amp;pick=1&amp;vehicle=cb200x&amp;v=1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z M9 3v15 M15 6v15"/></svg>環島地圖選點出發</a><label class="mode"><input type="checkbox" id="eco">省電畫質</label></div>
 </form>
 </main>
 <section class="quick" aria-label="熱門路段"></section>
@@ -229,18 +233,33 @@ const routes=[
   "從武嶺下山，經小風口，在大禹嶺左轉穿過合歡山隧道，沿中橫前往梨山。",
   "island&road=is-hehuan_0_14&plan=ridge&dir=west&at=10159",
   "lishan"
+ ],
+ [
+  "中橫東段",
+  "大禹嶺 → 天祥",
+  "台 8 線　56.3 km",
+  "從大禹嶺東行，經關原加油站、碧綠神木，沿溪谷下到天祥。部分路段模擬復原，未反映即時管制。",
+  "island&road=is-cross8_4237_4591&at=15&dest=taroko-10018",
+  "liwu"
+ ],
+ [
+  "新中橫與阿里山公路",
+  "水里 → 阿里山",
+  "台 21 線・台 18 線　88.1 km",
+  "從水里經信義、和社上山，沿新中橫到夫妻樹、塔塔加，再接台 18 線前往阿里山遊樂區入口。",
+  "island&road=is-n21_2570_2592&at=15&plan=yushan",
+  "tataka"
  ]
-]
-;
+];
 const el=id=>document.getElementById(id),sel=el('dest'),eco=el('eco');
 const phone=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|iPad|Android/i.test(navigator.userAgent);
 eco.checked=phone;
 let group;
 routes.forEach(([g,name],i)=>{if(!group||group.label!==g){group=document.createElement('optgroup');group.label=g;sel.append(group)}group.append(new Option(name,i))});
-const selected=routes.findIndex(r=>r[4].includes('plan=ridge'));
+const selected=23;
 sel.value=String(selected);
 const chips=document.querySelector('.quick');
-for(const [i,name] of [[selected,'武嶺到梨山'],[0,'花蓮到武嶺'],[8,'丹大林道'],[11,'七彩湖'],[4,'故宮到金山'],[12,'環島'],[19,'日本宮城'],[20,'移動住宅']]){
+for(const [i,name] of [[selected,'大禹嶺到天祥'],[24,'水里經塔塔加到阿里山'],[22,'武嶺到梨山'],[0,'花蓮到武嶺'],[8,'丹大林道'],[11,'七彩湖'],[4,'故宮到金山'],[12,'環島'],[19,'日本宮城'],[20,'移動住宅']]){
  const b=document.createElement('button');b.textContent=name;b.dataset.idx=i;b.onclick=()=>{sel.value=i;update()};chips.append(b)
 }
 function update(){
@@ -251,6 +270,9 @@ function update(){
  for(const [k,v]of Object.entries({w:1,h:10,vehicle:'cb200x',v:1}))if(!p.has(k))p.set(k,v);
  if(eco.checked){p.set('q',0);p.set('trace',0)}else if(!phone)p.set('rtx',1);else{p.set('q',1);p.set('trace',0)}
  el('go').href='drive/?'+p;el('go').querySelector('span').textContent=p.has('walk')?'湖畔步行':'直接出發';
+ const m=new URLSearchParams('area=tpe&s=5&pick=1&vehicle=cb200x&v=1&w=1&h=10');
+ for(const k of ['q','trace','rtx'])if(p.has(k))m.set(k,p.get(k));
+ el('mapStart').href='drive/?'+m;
  p.delete('walk');p.set('garage',1);el('garage').href='drive/?'+p;
  for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.idx===sel.value));
 }

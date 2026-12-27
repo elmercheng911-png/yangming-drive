@@ -1,3 +1,5 @@
+import {yushanRange,yushanGate,yushanSpan} from './yushan.js';
+import {fork16,openEdge,yushanSector} from './yushanRoad.js';
 import {joinChengde} from './chengdeJoin.js';
 import {isCircuit,circuitKit,loopSector,loopBore} from './loopPaving.js';
 import {isRidge,ridgeSector,ridgeKit,ridgeSpan,ridgeAccess} from './ridgeWorks.js';
@@ -101,7 +103,7 @@ export function pavement(group,g,U){
   if(hypot(x-oldX,z-oldZ)<45)return;
   oldX=x;oldZ=z;
   const visible=g.sectors(x,z,1050);
-  for(const s of visible)if(!active.has(s))active.set(s,isCircuit(s.road)?loopSector(road,s,circuit):isRidge(s.road)?ridgeSector(road,s,ridge,g):(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
+  for(const s of visible)if(!active.has(s))active.set(s,s.first===0&&s.road.id==="is-s16_344_637"?fork16(road,s,circuit,g,(o,t)=>geometry(o,t,mat)):yushanRange(s.road,s.last-1)?yushanSector(road,s,circuit,g,(o,t)=>geometry(o,t,mat)):isCircuit(s.road)?loopSector(road,s,circuit):isRidge(s.road)?ridgeSector(road,s,ridge,g):(isPass(s.road)||summitSection(s))?passSector(road,s,works,g):geometry(road,s,mat));
   for(const [s,o] of active)if(!visible.has(s)){
    if(isRidge(s.road)||isPass(s.road)||summitSection(s))freeWorks(o);
    else{o.removeFromParent();for(const c of o.children)c.geometry.dispose()}
@@ -114,7 +116,7 @@ export function pavement(group,g,U){
   if(h.d<h.w/2-4||(!h.bridge&&!h.tunnel&&!(h.y>290&&h.w<12))||r.dist[i]<9||r.dist.at(-1)-r.dist[i]<9)return [];
   const u=profile(r,i),v=profile(r,i+1),a=[];
   for(const d of [-1,1]){
-   if(ridgeAccess(r,i,d))continue;
+   if(r.id==="is-s16_344_637"&&d===1&&i<6||yushanGate(r,i,d)||openEdge(r,i,d)||ridgeAccess(r,i,d)||r.id==='is-cross8_4237_4591'&&i>=778&&i<787&&d===-1)continue;
    const [x,,z]=u.pt(d*(u.w+.15),0),[b,,c]=v.pt(d*(v.w+.15),0),dx=b-x,dz=c-z;
    if(dx*dx+dz*dz>.01)a.push({x,z,dx,dz,lenSq:dx*dx+dz*dz,w:.15})
   }
@@ -124,8 +126,8 @@ export function pavement(group,g,U){
  function enclosure(car,e){
   const h=g.near(car.x,car.z,18,car.y);
   e.bore=h?.tunnel?1:0;e.sunCover=e.bore;
-  if(h?.tunnel&&(isPass(h.road)||isRidge(h.road)||isCircuit(h.road))){
-   const span=loopBore(h.road,h.i)||ridgeSpan(h.road,h.i)||upperSpan(h.road,h.i);
+  if(h?.tunnel&&(isPass(h.road)||isRidge(h.road)||isCircuit(h.road)||yushanRange(h.road,h.i))){
+   const span=yushanSpan(h.road,h.i)||loopBore(h.road,h.i)||ridgeSpan(h.road,h.i)||upperSpan(h.road,h.i);
    if(span){
     const d=h.road.dist,m=d[h.i]+(d[h.i+1]-d[h.i])*h.t;
     const depth=min(m-d[span.start],d[span.end]-m);

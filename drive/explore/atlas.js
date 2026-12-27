@@ -1,3 +1,4 @@
+import {picker,depart} from './pickRoad.js';
 // In-game road graph only. Coordinates in the texture-free vector atlas are
 // east and south in metres. There is no inferred connection between roads.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -78,12 +79,12 @@ export function mountAtlas(game,roam){
  modal.innerHTML=`
   <header>
    <div id="ra-title">${icons.map}全路網地圖</div>
-   <button id="ra-old" title="原路線選單 N">路線選單 <kbd>N</kbd></button>
+   <button id="ra-pick">選點出發</button><button id="ra-old" title="原路線選單 N">路線選單 <kbd>N</kbd></button>
    <button id="ra-close" title="關閉地圖 M" aria-label="關閉地圖">${icons.close}</button>
   </header>
   <section class="ra-side">
    <div class="ra-area"><select aria-label="瀏覽地區" id="ra-zone"></select><button id="ra-switch">切換地區</button></div>
-   <select id="island-routes" aria-label="選擇環島與山線導覽" style="width:100%;background:#193c43;color:#ffdd9e;font-size:14px;border:1px solid #527575;border-radius:7px;padding:7px"><option value="">環島與山線導覽…</option><option value="ring">順時針環島</option><option value="back">逆時針環島</option><option value="northToLishan">北橫到梨山</option><option value="ridge">武嶺 → 小風口 → 梨山</option><option value="wuling">花蓮 → 天祥 → 武嶺（模擬）</option><option value="centralFull">中橫（便道管制）</option><option value="newCentral">新中橫</option><option value="n18">阿里山公路</option><option value="cross20">南橫（管制）</option><option value="southLink">南迴</option></select>
+   <select id="island-routes" aria-label="選擇環島與山線導覽" style="width:100%;background:#193c43;color:#ffdd9e;font-size:14px;border:1px solid #527575;border-radius:7px;padding:7px"><option value="">環島與山線導覽…</option><option value="ring">順時針環島</option><option value="back">逆時針環島</option><option value="northToLishan">北橫到梨山</option><option value="ridge">武嶺 → 小風口 → 梨山</option><option value="wuling">花蓮 → 天祥 → 武嶺（模擬）</option><option value="centralFull">中橫（便道管制）</option><option value="yushan">水里 → 塔塔加 → 阿里山</option><option value="newCentral">新中橫</option><option value="n18">阿里山公路</option><option value="cross20">南橫（管制）</option><option value="southLink">南迴</option></select>
    <label class="ra-search">${icons.search}<input id="ra-find" type="search" placeholder="搜尋目的地" aria-label="搜尋目的地" autocomplete="off" spellcheck="false"></label>
    <div class="ra-dest"><span>目的地</span><span id="ra-count"></span></div>
    <div id="ra-list"></div>
@@ -99,7 +100,12 @@ export function mountAtlas(game,roam){
    </div>
    <div id="ra-legend"><span>虛擬道路 · 含管制及單向簡化</span><span>導航路線</span></div>
   </div>
-  <footer>
+  <footer class="ra-start">
+   <div class="ra-target" aria-live="polite">${icons.point}<div><strong id="ra-pinlabel"></strong><div id="ra-pininfo"></div></div></div>
+   <button id="ra-scope">環島主線</button><button id="ra-reverse">順時針</button>
+   <button id="ra-start" disabled>從這裡出發 ${icons.arrow}</button>
+  </footer>
+  <footer class="ra-nav">
    <div class="ra-target" role="status">${icons.flag}<div><strong id="ra-name"></strong><div id="ra-status"></div></div></div>
    <button id="ra-guide" role="switch" aria-checked="false"><i></i>顯示路線</button>
    <button id="ra-free">自由探索</button>
@@ -111,11 +117,34 @@ export function mountAtlas(game,roam){
  const zoneName=z=>zones[z].name||names[z]||z;
  const view={cx:0,cy:0,s:1,w:0,h:0,fit:1};
  const active=()=>roam.zone(),here=()=>roads.project(active(),car.x,car.z);
- const target=()=>graph.nodes.find(n=>n.id===roam.target());
+ const target=()=>roam.goal?.()||graph.nodes.find(n=>n.id===roam.target());
  const local=()=>roads.area(active())===roads.area(Z.value);
  let dirty=true,fitNext=true,optionZone='',marks=[],focusBefore,picking=false;
  for(const z of Object.keys(zones))Z.add(new Option(zoneName(z),z));
  Z.value=active();
+ const snap=picker(graph,roads);
+ let selecting=false,pin=null,back=false,onlyLap=true;
+ function pinUI(){
+  dirty=true;
+  $('ra-pick').textContent=selecting?'返回導航':'選點出發';
+  $('ra-pick').setAttribute('aria-pressed',String(selecting));
+  modal.classList.toggle('ra-select',selecting);
+  $('ra-scope').textContent=onlyLap?'環島主線 ▾':'全台路網 ▾';
+  $('ra-reverse').textContent=pin?.edge.oneway?'單向':(pin?.onLap??onlyLap)?(back?'逆時針 ↺':'順時針 ↻'):(back?'反向':'正向');
+  $('ra-reverse').disabled=!!pin?.edge.oneway;
+  $('ra-start').disabled=!pin;
+  $('ra-pinlabel').textContent=pin?[(pin.edge.ref||''),pin.edge.name].filter(Boolean).join(' · '):'點地圖選起點，可縮放微調';
+  $('ra-pininfo').textContent=pin?(pin.onLap?'環島里程 ':'路段里程 ')+(pin.m/1000).toFixed(3)+' km  ·  '+(pin.edge.restricted?'模擬管制段':'沿白色箭頭出發'):onlyLap?'自動對準最近的金色路段，切換全台路網可選山線':'自動對準最近的台灣道路';
+ }
+ function setPicking(on){
+  selecting=on;pin=null;back=false;onlyLap=true;
+  if(on){Z.value='island';optionZone=active()}else browse(active());
+  pinUI();fitNext=true;
+ }
+ $('ra-pick').onclick=()=>setPicking(!selecting);
+ $('ra-reverse').onclick=()=>{back=!back;pinUI()};
+ $('ra-scope').onclick=()=>{onlyLap=!onlyLap;pin=null;back=false;pinUI()};
+ $('ra-start').onclick=()=>{if(pin)depart(game,pin,back)};
  const highlight=()=>roam.guide()&&roam.target()!=null;
  function resize(canvas){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -154,7 +183,7 @@ export function mountAtlas(game,roam){
   const [cx,cy]=small?[px,py]:[view.cx,view.cy];
   const x=a=>(a-cx)*s+w/2,y=a=>(a-cy)*s+h/2;
   const left=cx-(w*.5+16)/s,top=cy-(h*.5+16)/s,right=cx+(w*.5+16)/s,bottom=cy+(h*.5+16)/s;
-  const showPath=highlight()&&same;
+  const pickingMap=selecting&&!small,showPath=!pickingMap&&highlight()&&same;
   // The metric grid and scale bar snap to powers of 1, 2 and 5.
   const spacing=unit((small?74:148)*q/s);
   c.lineWidth=1;c.strokeStyle='#afdfdc14';c.beginPath();
@@ -191,6 +220,11 @@ export function mountAtlas(game,roam){
    }
   };
   if(s>.09)for(const r of set.roads)if(r.oneway)chevrons(r.parts,'#183337',68*q);
+  if(pickingMap){
+   const available=new Path2D();
+   for(const edge of graph.edges)if(edge.zone!=='miyagi'&&(!onlyLap||snap.order.has(edge.id)))add(available,roads.sections(edge.zone,edge.points));
+   stroke(available,'#382e1d',roadWidth+2.8*q);stroke(available,'#ffc572',roadWidth+1.3*q);
+  }
   if(showPath){
    const trace=new Path2D(),legs=[];
    for(const step of roam.path()||[]){
@@ -208,7 +242,7 @@ export function mountAtlas(game,roam){
   c.textBaseline='middle';c.textAlign='left';
   const ink='#0a1b22',labelSize=small?11*q:clamp(w/73,12,20);
   const priority=n=>(n.id===goal?.id?100:0)+(n.zone===zone?10:0)+(n.kind==='stop'?4:n.kind==='portal'?2:1);
-  const visible=set.nodes.filter(n=>n.X>left&&n.X<right&&n.Z>top&&n.Z<bottom).sort((a,b)=>priority(b)-priority(a));
+  const visible=set.nodes.filter(n=>!pickingMap||s>.025||n.kind==='stop').filter(n=>n.X>left&&n.X<right&&n.Z>top&&n.Z<bottom).sort((a,b)=>priority(b)-priority(a));
   const crowded=[];
   const slots=visible.map(n=>[x(n.X),y(n.Z)]);
   for(const [a,b] of slots)rects.push([a-3*q,b-3*q,a+3*q,b+3*q]);
@@ -237,6 +271,12 @@ export function mountAtlas(game,roam){
    dot(0,0,19,'#63ede32f');dot(0,0,13,'#0c2532b0');
    c.beginPath();c.moveTo(0,-13);c.lineTo(9,10);c.lineTo(0,6);c.lineTo(-9,10);c.closePath();
    c.lineWidth=2;c.strokeStyle='#f8fffb';c.fillStyle='#28bcb5';c.fill();c.stroke();c.restore();
+  }
+  if(pickingMap&&pin){
+   c.save();c.translate(x(pin.X),y(pin.Y));c.rotate(pin.bearing+(pin.r!==back?Math.PI:0));
+   dot(0,0,16,'#092024');dot(0,0,14,'#007973');
+   c.beginPath();c.moveTo(11,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.closePath();
+   c.fillStyle='#fff';c.fill();c.restore();
   }
   const scale=unit(100*q/s);
   c.save();c.scale(q,q);c.font='600 11px system-ui,sans-serif';c.textAlign='center';c.fillStyle='#e0f3f1';
@@ -322,6 +362,7 @@ export function mountAtlas(game,roam){
  }
  function close(){
   if(!opened())return;
+  if(selecting)setPicking(false);
   game.controls.show();
   if(focusBefore?.isConnected&&focusBefore!==pocket)focusBefore.focus({preventScroll:true});
  }
@@ -355,7 +396,7 @@ export function mountAtlas(game,roam){
  }
  $('ra-fit').onclick=()=>{fitNext=dirty=true};
  $('ra-locate').onclick=locate;
- $('ra-plus').onclick=()=>zoom(1.65);$('ra-minus').onclick=()=>zoom(1/1.65);
+ $('ra-plus').onclick=()=>{if(selecting&&pin){view.cx=pin.X;view.cy=pin.Y}zoom(1.65)};$('ra-minus').onclick=()=>zoom(1/1.65);
  const down=new Map();let tap=null;
  function offset(ev){
   const rect=C.getBoundingClientRect();
@@ -387,6 +428,12 @@ export function mountAtlas(game,roam){
   if(!down.delete(e.pointerId)||!tap)return;
   tap=null;
   const [x,y]=offset(e);
+  if(selecting){
+   const X=view.cx+(x-view.w/2)/view.s,Y=view.cy+(y-view.h/2)/view.s;
+   pin=snap.nearest(X,Y,onlyLap);
+   if(pin?.edge.oneway)back=false;
+   pinUI();return;
+  }
   let best=Infinity,chosen;
   for(const {a,b,n,rect:r} of marks){
    const dist=Math.hypot(x-a,y-b);
@@ -423,19 +470,21 @@ export function mountAtlas(game,roam){
  }
  window.addEventListener('keydown',onKey,true);
 
+ let autoPick=new URLSearchParams(location.search).get('pick')==='1';
  let last=-Infinity,prev='',id,wasOpen=false;
  const ro=new ResizeObserver(()=>{dirty=true;prev=''});
  ro.observe(C);ro.observe(M);
  function tick(t){
   id=requestAnimationFrame(tick);
   if(state.choosing||hud.hidden||state.loading||document.hidden)return;
+  if(autoPick&&panels.hidden&&$('loader')?.hidden){open();if(opened()){setPicking(true);autoPick=false}}
   if(opened()){
    if(!wasOpen){wasOpen=true;fitNext=dirty=true}
    if(active()!==optionZone){optionZone=active();browse(active())}
    if(dirty){render();dirty=false}
    return;
   }
-  if(wasOpen){wasOpen=false;down.clear();tap=null;prev=''}
+  if(wasOpen){if(selecting)setPicking(false);wasOpen=false;down.clear();tap=null;prev=''}
   if(!panels.hidden||t-last<75)return;
   last=t;
   const n=target(),distance=n?metres(roam.distance()):'';

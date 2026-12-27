@@ -103,7 +103,7 @@ export async function freeRoam(game){
 let selection=null;
 const edges=new Map([...graph.edges,...graph.portals].map(e=>[e.id,e]));
 function itinerary(key){
- const reversed=key==='back',data=graph.plans[reversed?'ring':key];
+ const reversed=key==='back',data=key==='yushan'?{name:'水里 → 塔塔加 → 阿里山入口',edges:[...graph.plans.newCentral.edges,['is-n18_2995_3841',true],['is-n18_1820_2995',true]]}:graph.plans[reversed?'ring':key];
  if(!data||zone()==='miyagi')return false;
  const steps=(reversed?data.edges.slice().reverse():data.edges).map(([id,inverted])=>{
   const edge=edges.get(id),reverse=reversed?!inverted:inverted;
@@ -115,6 +115,22 @@ function itinerary(key){
  game.links?.stop();clear();state.tour=false;state.arrived=false;state.roamGuided=true;
  selection={steps,key,idx:0,join:router.toward(steps[0].from),label:key==='ring'?'順時針環島':reversed?'逆時針環島':data.name};
  dest=router.toward(steps.at(-1).to);show=true;
+ // Virtual finishes do not add a junction or a road to the routing graph.
+ if(key==='yushan'){
+  const e=steps.at(-1).edge,k=4199;
+  selection.stop={edge:e,point:e.points[k],i:k,m:e.s[k],label:'阿里山遊樂區入口'};
+ }else if((key==='ring'||reversed)&&index>=0&&new URLSearchParams(location.search).has('pin')){
+  const first=steps[0],edge=first.edge;
+  // The lap includes the part of the starting link behind the driver.
+  if((first.reverse?edge.s.at(-1)-hit.m:hit.m)>1.2){
+   steps.push({...first});
+   selection.stop={...hit,label:'環島出發點'};
+  }
+ }
+ if(selection.stop){
+  const {point:[x,z,y],edge,label}=selection.stop;
+  selection.goal={x,z,y,label,zone:edge.zone,id:'finish-'+key};
+ }
  if(!compute(true)){clear();return false}update(0,true);return true;
 }
 function scheduled(hit){
@@ -129,6 +145,18 @@ function scheduled(hit){
   for(let i=start;i<steps.length;i++){
    const a=steps[i],p=a.edge.points;
    legs.push({...a,points:!p?[]:a.reverse?p.slice().reverse():p})
+  }
+  const stop=selection.stop,last=legs.at(-1);
+  if(stop&&last?.edge===stop.edge){
+   const {i,point,m,edge}=stop;
+   const full=last.reverse?edge.s.at(-1)-m:m;
+   if(start===steps.length&&at===steps.length-1){
+    last.points=last.reverse?[hit.point,...edge.points.slice(i+1,hit.i+1).reverse(),point]:[hit.point,...edge.points.slice(hit.i+1,i+1),point];
+    last.length=max(0,last.reverse?hit.m-m:m-hit.m);
+   }else{
+    last.points=last.reverse?[...edge.points.slice(i+1).reverse(),point]:[...edge.points.slice(0,i+1),point];
+    last.length=full;
+   }
   }
   return {legs,length:legs.reduce((v,s)=>v+s.length,0)};
  }
@@ -234,7 +262,7 @@ function scheduled(hit){
   }
   if(finished){paint(null);next.hidden=true;return}
   if((selection?.key==='ring'||selection?.key==='back')&&guide?.zone!==zone()&&guide?.crossing?.to===zone()&&!guide.exit){
-   const goal=router.names.get(dest.id);
+   const goal=selection?.goal||router.names.get(dest.id);
    if(goal?.zone===zone()&&hypot(goal.x-car.x,goal.z-car.z)<12){
     finished=true;remaining=0;state.arrived=true;paint(null);next.hidden=true;
     controls.say('環島完成　·　'+goal.label);return;
@@ -259,7 +287,7 @@ function scheduled(hit){
    }
   }
   if(!guide||remaining<1.1&&fix.offset<max(10,guide.points[fix.index][3]*.6)){
-   const n=router.names.get(dest.id);
+   const n=selection?.goal||router.names.get(dest.id);
    if(zone()===n.zone&&hypot(n.x-car.x,n.z-car.z)<12){
     finished=true;remaining=0;state.arrived=true;
     if(state.tour&&Math.abs(car.speed)<1)state.tour=false;
@@ -272,7 +300,7 @@ function scheduled(hit){
   paint(guide,fix,show);
   next.hidden=!show;
   if(show){
-   const n=router.names.get(dest.id);
+   const n=selection?.goal||router.names.get(dest.id);
    let text='⚑ '+n.label+(game.trial?.fullRoute?'':'　'+label(remaining));
    const upcoming=guide.marks.find(a=>a.start>fix.progress+2&&a.start<fix.progress+155);
    if(upcoming){
@@ -287,10 +315,10 @@ function scheduled(hit){
    next.textContent=text;
   }
  }
- const api={graph,zone,path,itinerary,itineraryName:()=>selection?.label,clear,drive,update,switchArea,setTarget,target:()=>dest?.id??null,
+ const api={graph,zone,path,itinerary,itineraryName:()=>selection?.label,clear,drive,update,switchArea,setTarget,goal:()=>selection?.goal,target:()=>selection?.goal?.id??dest?.id??null,
   guide:()=>show,setGuide:v=>{show=!!v;update(0,true)},distance:()=>remaining,
   progress:()=>initialLength?limit(1-remaining/initialLength,0,1):0,finished:()=>finished,
-  inspect:()=>({zone:zone(),target:dest?.id,fix,angle,remaining,crossing:guide?.crossing?.id,active:guide?.plan.legs[0].edge.id})
+  inspect:()=>({zone:zone(),target:selection?.goal?.id??dest?.id,fix,angle,remaining,crossing:guide?.crossing?.id,active:guide?.plan.legs[0].edge.id})
  };
  game.roam=api;
  game.atlas=mountAtlas(game,api);

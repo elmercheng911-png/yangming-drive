@@ -3,6 +3,8 @@
 // The height data do not identify species or stem locations.
 import * as T from '../vendor/three.module.min.js';
 import {mobile} from '../mobile.js';
+import {tatakaActive,tatakaLayout} from './floraTataka.js';
+import {centralLayout,isCentral,liveSoil} from './floraCentral.js';
 import {createPlants} from './floraShapes.js';
 import {islandClear,gorgeClear} from './floraSeam.js';
 const {abs,min,max,hypot,imul,floor,sin,cos,PI}=Math;
@@ -117,7 +119,7 @@ const tones=[
  [1.01,1,.95],[.88,.94,.87],[.83,.96,.87],
  [.86,.93,.78],[.98,.97,.86],[.94,.93,.85],[1.32,1.03,.84],[.83,.76,.76],[.74,.87,.78],[1.11,1.03,.82],[1.41,1.12,.89]
 ];
-export function plan(g,field,earth,site){
+export function plan(g,field,earth,site,central=false){
  const gorge=!g.island,mapY=soil(site,earth),edge=roadBuffer(g);
  const chm=gorge?field:(x,z)=>field(x+13000,z-96000);
  
@@ -125,10 +127,10 @@ export function plan(g,field,earth,site){
  // upland meadow band or the non-built edges supported by surrounding CHM.
  function sow(X,Z,low){
   const r=rand((imul(X,73356187)^imul(Z,19349663))+(low?101:73));
-  const cloud=[],n=low?43:8,step=64/n;
+  const cloud=[],n=low?43:(central&&!mobile?9:8),step=64/n;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
    const xx=X*64+(i+.05+.9*r())*step,zz=Z*64+(j+.05+.9*r())*step;
-   const delta=low?.76:3.8;
+   const delta=low?.76:central?2.45:3.8;
    const x=xx+delta*sin(.075*xx+.133*zz),z=zz+delta*cos(.117*xx-.055*zz);
    if(g.upperCleared?.(x,z))continue;
    const raw=chm(x,z);
@@ -142,14 +144,14 @@ export function plan(g,field,earth,site){
    const outer=site?site.raw:earth;
    const dx=outer(x+d,z)-h0,dz=outer(x,z+d)-h0;
    let rise=hypot(dx,dz)/d;
-   if(rise>(low?2.15:1.36))continue;
+   if(rise>(central?(low?2.36:2.47):low?2.15:1.36))continue;
    const light=unit(.5+.32*sin(.137*x-.164*z)+.18*cos(.036*x+.021*z));
    if(low&&r()>(h0>2700?.87:.74)-.34*smooth(rise,.81,1.62)+.19*light)continue;
-   if(!low&&r()>.99-.63*smooth(rise,.86,1.28))continue;
+   if(!low&&r()>(central?.998-.49*smooth(rise,1.33,2.48):.99-.63*smooth(rise,.86,1.28)))continue;
    let room=edge(x,z,h0);
    const pt=site?.point(x,z);
    if(pt)room=min(room,pt.edge);
-   if(room<(low?1.68:4.43))continue;
+   if(room<(central?(low?1.58:3.55):low?1.68:4.43))continue;
    if(site&&room<12){
     const road=g.near(x,z,27);
     if((road?.bridge||road?.tunnel)&&room<6.3)continue
@@ -162,7 +164,7 @@ export function plan(g,field,earth,site){
    if(low&&site&&room<30){
     sx=mapY(x+1,z)-y;sz=mapY(x,z+1)-y;
     rise=hypot(sx,sz);
-    if(rise>1.69)continue;
+    if(rise>(central?2.25:1.69))continue;
    }
    const density=smooth(raw,1,17);
    let k,H,radius;
@@ -204,11 +206,12 @@ export function plan(g,field,earth,site){
 }
 
 
-export function liwuForest(pack){
- const field=indexed(pack);
+export function liwuForest(pack,field=indexed(pack)){
  return function prepare(group,g,earth,U,shade,site){
   const root=new T.Group();root.name='立霧溪・合歡山原生林相';group.add(root);
   let tiles=new Map(),pastX=1e9,pastZ=1e9,oldQ=-1,town=-1,templates,layout;
+  let central=false,revision=-1,ordinary=null,improved=null,tataka=false,western=null;
+  const soilMesh=site&&g.island?liveSoil(group.parent):null;
   const stats=g.liwuGreen={name:root.name,active:false,visits:0};
   
   const add=(slot,p)=>{
@@ -217,21 +220,44 @@ export function liwuForest(pack){
   };
   function update(eye,e,q=2){
    const {x,z}=eye;
-   if(g.island&&(!newZone(g.current?.id)||field(x+13000,z-96000)===255)){
+   const useTataka=!!(site&&g.island&&tatakaActive(g,x,z));
+   if(!g.alishanCHM){if(useTataka)g.loadAlishanCHM?.();else g.preloadAlishan?.(x,z)}
+   const ready=useTataka&&g.alishanCHM&&g.alishanCHM(x,z)!==255;
+   if(g.island&&!ready&&(!newZone(g.current?.id)||field(x+13000,z-96000)===255)){
     root.visible=stats.active=false;return false
    }
-   if(!templates){
-    layout=plan(g,field,earth,site);
-    templates=createPlants(root)
+   const useCentral=!!(site&&g.island&&isCentral(g.current?.id));
+   if(useCentral)g.centralCanopy?.();
+   if(!templates||central!==useCentral||tataka!==useTataka||revision!==g.centralRevision){
+    central=useCentral;tataka=useTataka;
+    if(templates)for(const pair of templates.all)pair.flush();
+    revision=g.centralRevision;tiles.clear();oldQ=-1;
+    if(tataka){
+     // The common layout takes Liwu-local coordinates; the Taiwan
+     // 21/18 canopy itself is stored and sampled in island coordinates.
+     const ada=(x,z)=>g.alishanCHM(x-13000,z+96000);
+     layout=tatakaLayout(g,plan(g,ada,earth,site,true),site);
+     templates=western??=createPlants(root,true,true);
+    }else if(central){
+     layout=centralLayout(g,plan(g,g.reliefCHM||field,earth,site,true),site);
+     templates=improved??=createPlants(root,true);
+    }else{
+     layout=plan(g,field,earth,site);
+     templates=ordinary??=createPlants(root)
+    }
+    root.name=tataka?'水里・塔塔加・阿里山林相':'立霧溪・合歡山原生林相';
+    stats.name=root.name;stats.eastPass=central;stats.tataka=tataka;stats.fine=tataka||!!g.centralRevision
    }
    const {tree,lower,mid,far,all,viewer,mat,band}=templates;
    root.visible=stats.active=true;
    q=mobile?0:min(2,max(0,q|0));
    viewer.value.set(x,z);
    mat.wet.value=unit(e.wet||0);mat.snow.value=unit(e.snow||0);
-   if(q===oldQ&&town===g.townRevision&&(x-pastX)**2+(z-pastZ)**2<9**2)return true;
+   const trackSoil=central||tataka;
+   const changed=trackSoil&&soilMesh.refresh(x,z,(tataka?[356,706,1100]:[325,642,973])[q]);
+   if(!changed&&q===oldQ&&town===g.townRevision&&(x-pastX)**2+(z-pastZ)**2<9**2)return true;
    pastX=x;pastZ=z;oldQ=q;town=g.townRevision;
-   const [near,middle,distant]=[[57,119,274],[88,198,542],[123,283,853]][q];
+   const [near,middle,distant]=(tataka?[[54,121,304],[86,197,566],[113,267,971]]:[[57,119,274],[88,198,542],[123,283,853]])[q];
    band.value.set(near,middle,distant);shade?.begin(eye,q);
    let count=0,herbs=0,retained=0;
    const active=new Set(),bound=distant+96;
@@ -245,7 +271,8 @@ export function liwuForest(pack){
     for(const p of b.tops){
      const d=(x-p.x)**2+(z-p.z)**2;
      if(d>(distant+15)**2){retained++;continue}
-     if(g.townsBlocked?.(p.x,p.z)||g.upperCleared?.(p.x,p.z))continue;
+     if(!trackSoil&&(g.townsBlocked?.(p.x,p.z)||g.upperCleared?.(p.x,p.z)))continue;
+     if(trackSoil&&(layout.blocked(p.x,p.z)||!soilMesh.place(p,false)))continue;
      if(d<(near+14)**2){
       add(tree[p.k][p.var],p);shade?.root(p.x,p.z,p.radius*1.17,153);shade?.root(p.x,p.z,1.72,204)
      }
@@ -256,7 +283,8 @@ export function liwuForest(pack){
     if(r<near+76){
      b.lower??=layout.sow(i,j,true);
      for(const p of b.lower){
-      if((x-p.x)**2+(z-p.z)**2>(.91*near+14)**2||g.townsBlocked?.(p.x,p.z)||g.upperCleared?.(p.x,p.z))continue;
+      if((x-p.x)**2+(z-p.z)**2>(.91*near+14)**2||!trackSoil&&(g.townsBlocked?.(p.x,p.z)||g.upperCleared?.(p.x,p.z)))continue;
+      if(trackSoil&&(layout.blocked(p.x,p.z)||!soilMesh.place(p,true)))continue;
       add(lower[p.k-7],p);shade?.root(p.x,p.z,p.radius*.67,105);herbs++
      }
     }

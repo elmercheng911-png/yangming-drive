@@ -1,18 +1,20 @@
+import {fringe} from './eastFringe.js';
+import {sideRule,streamBridge,catchDrain,plainDivider} from './eastWorks.js';
 // Paved Provincial Highway 8 and 14A only. Preserve the raw cross-sections,
 // steering, camera and physics. Separate lead-in strips at the Tianxiang seam.
 import * as T from '../vendor/three.module.min.js';
 import {decorateRidge,saddleRoof,otherBore,fork,west,east,climb,dayulingDirections} from './passJunction.js';
 import {coatRoad} from '../miyagi/game/roadOptics.js';
-import {sectionMesh,worksMaterials,atRoad,tween,upperSpan,tunnelPiece,alpine,endWidth,jointId,frame,portalSign} from './passWorks.js';
+import {guYuanMaterial,sectionMesh,worksMaterials,atRoad,tween,upperSpan,tunnelPiece,alpine,endWidth,jointId,frame,portalSign} from './passWorks.js';
 const {min,max,ceil,floor,sin,cos,abs,hypot}=Math;
 function mountainAsphalt(U){
  const deep=globalThis.document?.documentElement?.hasAttribute('data-rtx-route');
  const m=deep?new T.MeshPhysicalMaterial({side:T.DoubleSide,clearcoat:1}):new T.MeshStandardMaterial({side:T.DoubleSide});
- m.customProgramCacheKey=()=>deep?'liwu-tar-rt-2':'liwu-tar-2';
+ m.customProgramCacheKey=()=>deep?'liwu-tar-rt-08':'liwu-tar-08';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,U);
-  s.vertexShader='attribute vec4 crossSection;attribute vec3 segmentData;varying vec4 xRoad;varying vec3 roadSpec,roadPosition;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPosition=position;xRoad=crossSection;roadSpec=segmentData;');
-  s.fragmentShader='varying vec4 xRoad;varying vec3 roadSpec,roadPosition;uniform sampler2D grit,tar,mirrorMap;uniform mat4 mirrorVP;uniform float wet,snow,rain,mirrorOn,clockT;\n'+s.fragmentShader
+  s.vertexShader='attribute vec4 crossSection;attribute vec4 segmentData;varying vec4 xRoad;varying vec4 roadSpec;varying vec3 roadPosition;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPosition=position;xRoad=crossSection;roadSpec=segmentData;');
+  s.fragmentShader='varying vec4 xRoad;varying vec4 roadSpec;varying vec3 roadPosition;uniform sampler2D grit,tar,mirrorMap;uniform mat4 mirrorVP;uniform float wet,snow,rain,mirrorOn,clockT;\n'+s.fragmentShader
   .replace('#include <color_fragment>',`
    #include <color_fragment>
    float lateral=xRoad.x,mile=xRoad.y,inside=xRoad.z-abs(lateral),bore=clamp(xRoad.w,0.,1.);
@@ -51,6 +53,18 @@ function mountainAsphalt(U){
    float white=clamp((.064+soft-outer)/(2.*soft),0.,min(1.,.064/soft));
    float divider=clamp((.059+soft-yellow)/(2.*soft),0.,min(1.,.059/soft));
    float intact=clamp(.95-.16*path+.26*(fine.b-.54)-.61*jointMix-.18*pitch-.08*heightBand,.13,1.);
+   // Negative flag: a cross-section with edge paint only. No extra mesh above the deck.
+   float east8=step(1.5,abs(roadSpec.w));
+   if(east8>.5){
+     divider*=step(0.,roadSpec.w);
+     float craze=smoothstep(.36,.78,.4*mottled.g+.23*fine.g+.4*aggregate.r);
+     float ravel=clamp((.47-chip)*1.1+.57*stipple,0.,1.);
+     intact*=1.-closeStone*(.27*ravel+.32*craze);
+     float edgeWear=smoothstep(.34,.88,(1.-smoothstep(.0,.62,inside))+.26*mottled.g+.18*stipple);
+     float coarse=texture2D(grit,roadPosition.xz*.8).b;
+     blacktop*=vec3(.98,.97,.93)*(.97+.095*stipple+.12*(mottled.r-.45)+.18*(coarse-.5)*closeStone);
+     blacktop=mix(blacktop,vec3(.122,.093,.062)*(.63+.8*fine.b),edgeWear*(.4+.51*stipple)*(1.-bore));
+   }
    float paint=max(white,divider)*intact*inner;
    vec3 tone=mix(vec3(.78,.77,.70),vec3(.91,.55,.095),step(white,divider));
    blacktop=mix(blacktop,tone*(.87+.44*relief+.26*(fine.r-.46)),paint);
@@ -62,7 +76,7 @@ function mountainAsphalt(U){
   `)
   .replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
-   roughnessFactor=clamp(mix(.84-.133*shine-.11*paint-.15*jointMix+.14*(fine.b-.5),.49-.27*puddle,saturation)+.19*frost,.18,.96);
+   roughnessFactor=clamp(mix(.84+.071*east8-.133*shine-.11*paint-.15*jointMix+.14*(fine.b-.5),.49-.27*puddle,saturation)+.19*frost,.18,.96);
   `)
   .replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
@@ -81,12 +95,13 @@ function mountainAsphalt(U){
  };
  return m
 }
-export function passKit(U){return {deck:mountainAsphalt(U),materials:worksMaterials(U),U}}
-function curb(G,a,b,d,bridge){
+export function passKit(U){return {deck:mountainAsphalt(U),materials:worksMaterials(U),guYuan:guYuanMaterial(U),U}}
+function curb(G,a,b,d,bridge,local,span){
  const {band,box}=G,A=d*a.w,B=d*b.w;
- band(0,a,b,A,.011,A+d*.74,-.028,0x948f82,B,B+d*.74);
+ band(0,a,b,A,local?.045:.011,A+d*.74,-.028,local&&!bridge?0x786f5e:0x948f82,B,B+d*.74);
  band(0,a,b,A+d*.74,-.028,A+d*(bridge?.74:1.39),bridge?-.64:-1.56,0x746e60,B+d*.74,B+d*(bridge?.74:1.39));
  if(bridge){
+  if(local&&(span.id===219675604||span.id===1058062900)){streamBridge(G,a,b,d,span);return}
   box(0,a,b,A+d*.17,-.18,A+d*.59,.71,0xb3b0a6,B+d*.17,B+d*.59,false);
   box(0,a,b,A+d*.12,.71,A+d*.64,.805,0xcecabe,B+d*.12,B+d*.64,false);
   box(1,a,b,A+d*.32,1.04,A+d*.426,1.141,0x818784,B+d*.32,B+d*.426,false);
@@ -96,16 +111,16 @@ function curb(G,a,b,d,bridge){
   }
  }
 }
-function shoulder(G,a,b,d,alpine){
+function shoulder(G,a,b,d,alpine,amber=false){
  const {band,box}=G,drift=alpine?.01:0,U=d*a.w,V=d*b.w;
- const metal=alpine?0x979c97:0x868d89;
+ const metal=amber?0xd99122:alpine?0x979c97:0x868d89;
  // Curved shoulders take the actual road normals. Posts are on a metre grid
  // instead of per spline vertex, which changes density through tight bends.
  const ys=[.48,.506,.561,.636,.697,.743,.803,.831],offset=[.243,.195,.151,.204,.24,.16,.184,.232];
- for(let j=0;j<ys.length-1;j++)band(1,a,b,U+d*offset[j],ys[j]+drift,U+d*offset[j+1],ys[j+1]+drift,j===3?0x696f6f:metal,V+d*offset[j],V+d*offset[j+1]);
+ for(let j=0;j<ys.length-1;j++)band(1,a,b,U+d*offset[j],ys[j]+drift,U+d*offset[j+1],ys[j+1]+drift,j===3?(amber?0xae5b12:0x696f6f):metal,V+d*offset[j],V+d*offset[j+1]);
  for(let j=ceil(a.m/3.84);j*3.84<b.m;j++){
   const m=j*3.84,p=tween(a,b,m-.059),q=tween(a,b,m+.059),u=d*(p.w+.30);
-  box(1,p,q,u-.064,-.14,u+.064,.818,0x666a67);
+  box(1,p,q,u-.064,-.14,u+.064,.818,amber?0x974529:0x666a67);
   box(1,p,q,u-d*.127,.593,u,.727,0x606565);
   if(j%3===0){
    box(1,p,q,u-.053,.806,u+.053,1.07,0xb6b6ac);
@@ -130,7 +145,7 @@ function station(r,i){
 }
 export function passSector(parent,sec,mats,g){
  const {road:r,first,last}=sec;
- const node=new T.Group(),G=sectionMesh(node,mats.materials);
+ const node=new T.Group(),G=sectionMesh(node,r.id===jointId?[...mats.materials,mats.guYuan]:mats.materials);
  node.name='台灣東部・'+(r.ref||'天祥接續');
  parent.add(node);
  const crowns=[],vertices=[],track=[],extra=[],idx=[];
@@ -141,6 +156,8 @@ export function passSector(parent,sec,mats,g){
   return Number.isFinite(h)?h-p.y:-1
  };
  const length=r.dist.at(-1);
+ const upper=r.id===east,local=upper||r.id===jointId,banks=local?fringe(node):null;
+ const height=(p,d)=>min(1.34,max(.46,.52+slopeSide(p,d)*.055));
  for(let i=first;i<last;i++){
   const b=station(r,i+1),hehuan=r.id===west&&i>=otherBore.start&&i<otherBore.end;
   const span=hehuan?otherBore:upperSpan(r,i);
@@ -160,7 +177,7 @@ export function passSector(parent,sec,mats,g){
     // the original control points. No widening of the lane, nor road graph edits.
     const extraPave=r.id===fork&&d===-1&&p.m>1&&p.m<length-1?2.12:0;
     vertices.push(...p.pt(d*(p.w+extraPave),.045));
-    track.push(d*p.w,p.m,p.w,h);extra.push(bridge?1:0,mark(p),joint)
+    track.push(d*p.w,p.m,p.w,h);extra.push(bridge?1:0,mark(p),joint,local?(plainDivider(upper,a.m)?2:-2):0)
    }
   }
   for(let j=0;j<2;j++){
@@ -168,7 +185,7 @@ export function passSector(parent,sec,mats,g){
    idx.push(k,k+1,k+3,k+3,k+1,k+4)
   }
   if(tube||gallery){
-   const spec={...span,ms:start,me:end};
+   const spec={...span,ms:start,me:end,liwu:local};
    // Use the downhill side of the existing cut for an avalanche gallery.
    // Existing two mapped avalanche galleries share the same valley side.
    // MOI 20m DTM at both 30 m offsets was lower on the negative side at 44/44 samples.
@@ -176,6 +193,7 @@ export function passSector(parent,sec,mats,g){
    tunnelPiece(G,a,b,spec,i===span.start,i===span.end-1,!hehuan,openSide);
    if(hehuan)saddleRoof(G,a,b,i,crowns);
    if(gallery)shoulder(G,a,b,openSide,false);
+   if(tube&&i===span.start)banks?.rim(a,b,span);
    if(tube&&i===span.start&&upperSpan(r,i-1)?.kind!=='gallery')portalSign(node,spec,a,b);
    if(tube&&i===span.end-1&&upperSpan(r,i+1)?.kind!=='gallery')portalSign(node,spec,a,b,false);
    a=b;
@@ -186,8 +204,29 @@ export function passSector(parent,sec,mats,g){
    for(const d of [-1,1])G.box(0,a,b,d*(a.w-.98),-1.14,d*(a.w-.48),-.66,0x807d73,d*(b.w-.98),d*(b.w-.48),false)
   }
   for(const d of [-1,1]){
+   if(upper&&i>=778&&i<787&&d===-1)continue;
    const apron=alpine(r)&&(length-b.m<77||a.m<12)||r.id===fork||r.id===east&&a.m<12;
-   if(!apron)curb(G,a,b,d,bridge);
+   if(!apron)curb(G,a,b,d,bridge,local,bridge?{...span,ms:start}:null);
+   if(upper&&a.m<12&&b.m>=12){
+    const l=d*(a.w+.006),r=d*(b.w+.74);
+    G.quad(0,a.pt(l,.045),b.pt(d*b.w,.045),b.pt(r,-.028),a.pt(l+d*.012,.036),0x786f5e);
+    G.quad(0,a.pt(l+d*.012,.036),b.pt(r,-.028),b.pt(d*(b.w+1.39),-1.56),a.pt(l,-1.56),0x746e60)
+   }
+   if(local&&upper&&i===777&&d<0||local&&upper&&i===787&&d<0){
+    const p=i===777?b:a;
+    G.quad(0,p.pt(d*p.w,.045),p.pt(d*(p.w+.74),-.028),p.pt(d*(p.w+1.39),-1.56),p.pt(d*p.w,-1.56),0x625c50)
+   }
+   if(local&&!open&&!bridge&&!r.lead&&a.y>290&&a.w<6){
+    const rule=sideRule(upper,a.m,d),rise=slopeSide(a,d);
+    if(rule==='verge')continue;
+    if(rule==='stone'||rule==='diamond'||(!rule&&rise>1.65)){
+     const diamond=rule==='diamond',stone=rule==='stone';
+     const high=p=>diamond?1.38:stone?min(1.05,height(p)):height(p);
+     catchDrain(G,a,b,d,high(a),high(b),stone,diamond);
+     if(stone||diamond)banks.cover(a,b,d,high(a),high(b),rule)
+    }else shoulder(G,a,b,d,false,rule==='amber');
+    continue
+   }
    if(!bridge&&!open&&!r.lead&&a.y>290&&a.w<6){
     const rise=slopeSide(a,d);
     if(rise>1.65){
@@ -202,9 +241,9 @@ export function passSector(parent,sec,mats,g){
  }
  const pavement=new T.BufferGeometry();
  pavement.setIndex(idx);
- for(const [name,arr,n]of [['position',vertices,3],['crossSection',track,4],['segmentData',extra,3]])pavement.setAttribute(name,new T.Float32BufferAttribute(arr,n));
+ for(const [name,arr,n]of [['position',vertices,3],['crossSection',track,4],['segmentData',extra,4]])pavement.setAttribute(name,new T.Float32BufferAttribute(arr,n));
  pavement.computeVertexNormals();pavement.computeBoundingSphere();
  const slab=new T.Mesh(pavement,mats.deck);slab.receiveShadow=true;slab.name='台8・台14甲 山區瀝青面';node.add(slab);
- G.finish();decorateRidge(node,crowns,mats.U);
+ G.finish();banks?.finish();decorateRidge(node,crowns,mats.U);
  return node
 }

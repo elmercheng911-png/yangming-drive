@@ -108,6 +108,8 @@ export async function load(){
   fn.push((await import('./ridgePlaces.js')).ridgePlaces(group,g,U));
   fn.push((await import('./ridgeTown.js')).ridgeTown(group,g));
   fn.push((await import('./ridgeTurn.js')).ridgeTurn(group,g));
+  fn.push((await import('./guanyuan.js')).guanyuan(group,g,U));
+  fn.push((await import('./tatakaPlaces.js')).tatakaPlaces(group,g,U));
   g.towns=(await import('./towns.js')).makeTowns;
   g.terrain=(await import('./terrain.js')).makeTerrain;
   if(g.terrain){const u=g.terrain(group,g,U);fn.push(u);world.prime=u.prime}

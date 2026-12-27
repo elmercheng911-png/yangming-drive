@@ -1,3 +1,5 @@
+import {yushanExposure,activeYushan,yushanRange} from './yushan.js';
+import {onCentral8,corridor8,swap8,face8,layer8,normal8} from './relief8.js';
 import {loadLoop,isLoop} from './loopForest.js';
 // MOI Taiwan DTM and OSM land cover. g.near only registers existing roads.
 // Fixed world-space quadtree cells keep detailed roads and distant ridges
@@ -22,17 +24,18 @@ function hash(a,b){
 }
 function material(U,g){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide});
+ const liwuActive8=m.userData.liwuActive8={value:0},southField=m.userData.southField={value:g.liwuSky};
  const loopActive=m.userData.loopActive={value:0};
  const ridgeEnabled=m.userData.ridgeEnabled={value:0};
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,U,{loopActive,liwuSky:{value:g.liwuSky},ridgeEnabled});
-  s.vertexShader='attribute float flooded;attribute float crownShade;varying float canopyAO;varying vec3 islandW;varying float shore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  Object.assign(s.uniforms,U,{liwuActive8,southField,loopActive,liwuSky:{value:g.liwuSky},ridgeEnabled});
+  s.vertexShader='attribute float flooded;attribute float crownShade,coverCentral;varying float canopyAO,shadeCentral;varying vec3 islandW;varying float shore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    islandW=(modelMatrix*vec4(position,1.)).xyz;
    shore=flooded;
-   canopyAO=crownShade;
+   canopyAO=crownShade;shadeCentral=coverCentral;
   `);
-  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;varying float canopyAO;uniform float ridgeEnabled,loopActive;uniform sampler2D grit,billow,rockMap;uniform float clockT,wet,snow;\n'+s.fragmentShader
+  s.fragmentShader=hLight+'varying vec3 islandW;varying float shore;varying float canopyAO,shadeCentral;uniform float liwuActive8,ridgeEnabled,loopActive;uniform sampler2D grit,billow,rockMap,southField;uniform float clockT,wet,snow;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 fieldUV=islandW.xz;
@@ -47,6 +50,12 @@ function material(U,g){
     float distant=smoothstep(110.,640.,depthToEye);
     float lake=smoothstep(.44,.62,shore);
     float escarpment=smoothstep(.56,1.23,length(vec2(dFdx(islandW.y)/max(.0001,length(dFdx(islandW.xz))),dFdy(islandW.y)/max(.0001,length(dFdy(islandW.xz))))));
+    float reachCentral8=smoothstep(-42900.,-41350.,islandW.x)*(1.-smoothstep(-22760.,-21100.,islandW.x))
+      *smoothstep(93300.,95800.,islandW.z)*(1.-smoothstep(102600.,105500.,islandW.z));
+    float southern=smoothstep(139200.,143450.,islandW.z)*(1.-smoothstep(179600.,183100.,islandW.z))
+      *smoothstep(-99200.,-93400.,islandW.x)*(1.-smoothstep(-81200.,-75300.,islandW.x));
+    reachCentral8=max(reachCentral8,southern);
+    ${face8}
     vec3 block=texture2D(rockMap,faceUV*.159).rgb;
     float rocky=escarpment*(1.-lake);
     vec3 baseTint=diffuseColor.rgb*(.56+.51*soil.r+.54*crowns.g);
@@ -56,6 +65,7 @@ function material(U,g){
     baseTint*=mix(1.,tangle,distant*forest);
     baseTint=mix(baseTint,mix(baseTint,block,.63),rocky);
     ${upperCover}
+    ${layer8}
     // Tree shadowing and the cover response are limited to the station strip.
     if(loopActive>.5){
       float occl=canopyAO*(1.-lake);
@@ -92,9 +102,10 @@ function material(U,g){
     #include <normal_fragment_maps>
     vec2 perturb=mix((gravel.rb-.5)*.24*(1.-distant),chop*.285,lake);
     normal=normalize(normal+mat3(viewMatrix)*vec3(perturb.x,0.,perturb.y));
+    ${normal8}
    `);
  };
- m.customProgramCacheKey=()=>'island-terrain-ridge-loop-v2';
+ m.customProgramCacheKey=()=>'island-terrain-yushan-1';
  return m;
 }
 // Numeric classes come directly from closed OSM polygons. Unknown cells
@@ -162,7 +173,7 @@ function shoulderIndex(g){
  return (x,z)=>!cells.size||cells.has(code(floor(x/80),floor(z/80)));
 }
 function landscape(g,dem,cover){
- const near=shoulderIndex(g);
+ const near=shoulderIndex(g),central=corridor8(g);
  const raw=(x,z)=>dem.height(x,z,0);
  function point(x,z,spacing=2.5){
   const surface=cover.sample(x,z);
@@ -178,6 +189,7 @@ function landscape(g,dem,cover){
    const bed=r.y-.47-min(1.24,spacing*.054);
    const cut=r.bridge?min(source,bed):bed;
    y=cut+(source-cut)*blend;
+   if(r.tunnel&&edge<24)y=central.cover(r,source,y);
   }
   if(abs(x+22753)<250&&abs(z-100680)<265){
    let best=1e6,bed;
@@ -191,6 +203,7 @@ function landscape(g,dem,cover){
   }
   if(g.riverbed)y=g.riverbed(x,z,y,spacing,r,edge);
   if(g.apronY)y=g.apronY(x,z,y);
+  if(spacing===2.5&&r&&edge<4.2&&(onCentral8(r.road.id)&&edge<3.8||yushanRange(r.road,r.i)||x> -85925&&x< -85860&&z>144208&&z<144310))y=central.floor8(x,z,y);
   return {y,edge,source,surface};
  }
  function ground(x,z){return point(x,z).y}
@@ -199,6 +212,7 @@ function landscape(g,dem,cover){
  // bridge the 78 m vertical gap through the lower arch.
  const under=g.lookup?.get('is-cross8_4591_7879')?.points.slice(7685,7737);
  function cuts(X,Z,size,xyz,ii){
+  ii=central.cutRoof(X,Z,size,xyz,ii);
   if(!under||X+size< -24038||X> -23566||Z>97730||Z+size<97370)return ii;
   const live=[];
   for(let i=0;i<ii.length;i+=3){
@@ -218,7 +232,7 @@ function landscape(g,dem,cover){
   }
   return live
  }
- return {point,ground,raw,cover,cuts};
+ return {point,ground,raw,cover,cuts,central};
 }
 function patch(cell,site,material){
  const {x,z,size}=cell;
@@ -227,6 +241,8 @@ function patch(cell,site,material){
  const xyz=new Float32Array(count*3),rgb=new Float32Array(count*3),water=new Float32Array(count);
  const elev=new Float32Array(P*P),classId=new Uint8Array(P*P),indices=[];
  const ao=new Float32Array(count);
+ const canopy8=new Uint8Array(count);
+ const use8=(x+size> -42900&&x< -21100&&z+size>93300&&z<105500)||(x+size> -99200&&x< -75200&&z+size>139200&&z<183200&&site.central.activeSouth(x+size*.5,z+size*.5));
  for(let j=0;j<P;j++)for(let i=0;i<P;i++){
   const id=i+P*j;
   const pt=site.point(x+i*step,z+j*step,step);
@@ -238,6 +254,7 @@ function patch(cell,site,material){
    const h=site.loop.sample(x+i*step,z+j*step);
    if(h>=0)ao[id]=smooth((h-1.8)/11)*smooth((pt.edge-1)/5);
   }
+  if(use8&&step<=40)canopy8[id]=Math.round(255*site.central.crown(x+i*step,z+j*step,pt));
   water[id]=(pt.surface===6||pt.surface===7)&&pt.edge>1?1:0;
   if(i&&j)indices.push(id-P-1,id-1,id,id-P-1,id,id-P);
  }
@@ -269,7 +286,7 @@ function patch(cell,site,material){
   for(let i=0;i<P;i++){
    const id=[i,n*P+i,i*P,i*P+n][d],v=cursor++;
    for(let c=0;c<3;c++){xyz[3*v+c]=xyz[3*id+c];rgb[3*v+c]=rgb[3*id+c]}
-   xyz[3*v+1]-=skirt;water[v]=water[id];ao[v]=ao[id];
+   xyz[3*v+1]-=skirt;water[v]=water[id];ao[v]=ao[id];canopy8[v]=canopy8[id];
    if(i){
     const a=id-(d<2?1:P);
     if(d===0||d===3)indices.push(a,id,v,a,v,v-1);
@@ -281,12 +298,25 @@ function patch(cell,site,material){
  geom.setAttribute('position',new T.BufferAttribute(xyz,3));geom.setIndex(site.cuts(x,z,size,xyz,indices));
  geom.setAttribute('color',new T.BufferAttribute(rgb,3));
  geom.setAttribute('crownShade',new T.BufferAttribute(ao,1));
+ geom.setAttribute('coverCentral',new T.BufferAttribute(canopy8,1,true));
  geom.setAttribute('flooded',new T.BufferAttribute(water,1));geom.computeVertexNormals();
  // Do not let the downward returns create visible dark seams at tile boundaries.
  const normal=geom.attributes.normal;
  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
   if(i>0&&j>0&&i<n&&j<n)continue;
   const u=i+P*j;
+  if(use8&&step<=20){
+   // Central derivatives at shared terrain rims. Sample the same spacing
+   // across both cells and exclude the artificial skirt from the result.
+   const X=x+i*step,Z=z+j*step;
+   const loX=i?xyz[3*(u-1)+1]:site.point(X-step,Z,step).y;
+   const hiX=i<n?xyz[3*(u+1)+1]:site.point(X+step,Z,step).y;
+   const loZ=j?xyz[3*(u-P)+1]:site.point(X,Z-step,step).y;
+   const hiZ=j<n?xyz[3*(u+P)+1]:site.point(X,Z+step,step).y;
+   const nx=loX-hiX,nz=loZ-hiZ,s=2*step,H=hypot(nx,nz,s);
+   normal.setXYZ(u,nx/H,s/H,nz/H);
+   continue
+  }
   const dx=xyz[3*(u+(i<n?1:0))+1]-xyz[3*(u-(i?1:0))+1];
   const dz=xyz[3*(u+(j<n?P:0))+1]-xyz[3*(u-(j?P:0))+1];
   const a=-dx/((i===0||i===n?1:2)*step),b=-dz/((j===0||j===n?1:2)*step),l=hypot(a,1,b);
@@ -460,7 +490,7 @@ function vegetation(group,site,U,g){
    if(!block){block={trees:mapped&&site.loop.sample(a*80+40,b*80+40)>=0?stand(a,b):plants(a,b)};cells.set(id,block)}
    alive.add(id);
    const emit=v=>{
-    if(g.townsBlocked?.(v.x,v.z))return;
+    if(g.townsBlocked?.(v.x,v.z)||g.tatakaClear?.(v.x,v.z))return;
     const dist2=(v.x-x)**2+(v.z-z)**2;
     if(v.local){
      count++;
@@ -493,13 +523,17 @@ function vegetation(group,site,U,g){
  };
 }
 
-function selection(x,z,q){
+function selection(x,z,q,central){
  const limit=[3200,6300,10400][q];
  const span=2560,cells=[];
  function split(ax,az,size){
   const dx=max(0,ax-x,x-(ax+size)),dz=max(0,az-z,z-(az+size)),d=hypot(dx,dz);
   if(d>limit)return;
-  if(size>80&&d<size*(q===2?.96:q===1?.76:.55)){
+  // Stabilise the 2.5 m road-adjacent triangle mesh used for root attachment.
+  // Beyond the drivable ribbon retain more 20 m DTM samples in the skyline.
+  const ribbon=central&&d<[325,640,1010][q]&&central.near(ax,az,size);
+  const land=central&&q===2&&((size>640&&d<2100)||(size>1280&&d<4450));
+  if(size>80&&(ribbon||land||d<size*(q===2?.96:q===1?.76:.55))){
    const h=size*.5;
    split(ax,az,h);split(ax+h,az,h);split(ax,az+h,h);split(ax+h,az+h,h);
   }else cells.push({x:ax,z:az,size,d,id:ax+'_'+az+'_'+size});
@@ -513,36 +547,54 @@ export function makeTerrain(group,g,U){
  const groundMat=material(U,g),live=new Map();
  const stats={chunks:0,pending:0,loaded:false,ready:false,lastError:''};
  const source=Promise.all([loadDEM(base()),masks()]);
+ let skyPending=null;
+ function southLight(x,z){
+  if(!activeYushan(g,x,z))return;
+  return skyPending??=yushanExposure().then(t=>{groundMat.userData.southField.value=t});
+ }
+ let strip8=false,required8=[],jump8=false;
  let site,woods,serial=0,retry=0,target='',box='',todo=[],needed=new Set(),wanted='',lastX=0,lastZ=0;
  function remove(cell){
   holder.remove(cell.mesh);cell.mesh.geometry.dispose();live.delete(cell.id);
  }
  function request(x,z,q){
-  const cx=floor(x/64),cz=floor(z/64),key=cx+':'+cz+':'+q;
+  const active=site.central.active(x,z);
+  const cx=floor(x/64),cz=floor(z/64),key=cx+':'+cz+':'+q+':'+Number(active);
   if(key===target)return;
+  // On station jumps the previous skyline may now be in front of the
+  // rider at a completely different elevation. Never draw the old coarse
+  // cover over the destination while the new near-road cells are filling.
+  jump8=active&&(!strip8||hypot(x-lastX,z-lastZ)>130);
+  if(active&&!skyPending)southLight(x,z);
   target=key;lastX=x;lastZ=z;
-  const list=selection(x,z,q);
+  strip8=active;
+  groundMat.userData.liwuActive8.value=strip8?1:0;
+  const list=selection(x,z,q,strip8?site.central:null);
+  required8=strip8?list:[];
   needed=new Set(list.map(v=>v.id));
   todo=list.filter(v=>!live.has(v.id));
   for(const cell of live.values()){
-   if(needed.has(cell.id))continue;
+   if(needed.has(cell.id)){cell.mesh.visible=true;continue}
    // A resident coarse tile must not cover the fine drivable surface.
-   if(hypot(cell.x+cell.size/2-x,cell.z+cell.size/2-z)<cell.size*.74+360||
+   if((!strip8||jump8)&&hypot(cell.x+cell.size/2-x,cell.z+cell.size/2-z)<cell.size*.74+360||
       hypot(cell.x-x,cell.z-z)>15500)remove(cell);
   }
   stats.pending=todo.length;stats.chunks=live.size;
  }
  function build(ms,allNear){
+  const count=todo.length;
   const end=performance.now()+ms;
   while(todo.length){
    const v=todo[0];
-   if(performance.now()>end&&(!allNear||v.d>240))break;
+   if(!jump8&&performance.now()>end&&(!allNear||v.d>240))break;
    todo.shift();
    if(live.has(v.id))continue;
    v.mesh=patch(v,site,groundMat);
    live.set(v.id,v);holder.add(v.mesh);
   }
-  if(todo.length===0)for(const v of live.values())if(!needed.has(v.id))remove(v);
+  jump8=false;
+  if(strip8&&(count||!todo.length&&live.size!==needed.size))swap8(live,required8,needed,remove);
+  else if(todo.length===0)for(const v of live.values())if(!needed.has(v.id))remove(v);
   stats.pending=todo.length;stats.chunks=live.size;
  }
  const loadedKey=(x,z,q)=>floor(x/2560)+'_'+floor(z/2560)+'_'+q;
@@ -552,7 +604,7 @@ export function makeTerrain(group,g,U){
   const along=isLoop(g.near(x,z,120,g.deck)?.road.id||g.current?.id||'');
   const [[dem,cover],ridge,canopy]=await Promise.all([source,ridgeLoad(x,z),along?loadLoop(g,x,z):null]);
   const range=[9200,12100,16000][q];
-  await Promise.all([dem.prefetch(x,z,range),cover.prefetch(x,z,range)]);
+  await Promise.all([dem.prefetch(x,z,range),cover.prefetch(x,z,range),southLight(x,z)]);
   if(token!==serial)return;
   if(!site){
    site=landscape(g,dem,cover);

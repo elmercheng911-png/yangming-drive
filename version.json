@@ -1,8 +1,9 @@
 {
-  "build": "ring-20261227-02",
-  "previous": "7e60e819df252cde368d5aa17938ce41b9cc670c",
+  "build": "liwu-alishan-20261227-03",
+  "previous": "504c3cf913da8771a629b0df93cf732162c7c5d1",
   "entry": "./drive/",
   "vehicles": 22,
-  "stations": 23,
-  "defaultPlan": "ridge"
+  "stations": 25,
+  "defaultPlan": "liwu",
+  "mapStart": "drive/?area=tpe&pick=1&s=5&vehicle=cb200x&v=1&w=1&h=10"
 }

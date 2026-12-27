@@ -274,7 +274,7 @@ function alpine(k){
 }
 // Fixed topology LODs. Trunk and normalised crown height do not shrink
 // with viewer distance. The visual transition is spatially dithered.
-function silhouette(k,n,far){
+function silhouette(k,n,far,trunk=false){
  const wood=new Branches(),leaf=new Branches(),r=rand(13774+k*431+n*6589);
  const pine=k===3,broad=k<2,drop=k===5,fir=k===6;
  const offset=turn*r(),layers=far?(broad?3:4):(broad?6:9),arms=far?3:5;
@@ -308,7 +308,7 @@ function silhouette(k,n,far){
    leaf.fan(tile,x,polar(a,radius*1.23,dY+(far?2.2:.91)),a,radius*(far?1.63:1.12)+.66,light,drop?-.62:.2,.35,.27);
    if(!far||!broad)leaf.fan(tile,x,polar(a+.25,radius*1.14,dY-(fir?1.37:.99)-.43*r()),a+.25,radius*1.42+.74,light,.35,.35,.31);
  }
- return far?[leaf.finish()]:[leaf.finish(),wood.finish()]
+ return far&&!trunk?[leaf.finish()]:[leaf.finish(),wood.finish()]
 }
 
 // Gorge broadleaf crowns grow horizontally over the valley. Longer lateral limbs,
@@ -369,12 +369,171 @@ function meadow(){
  }
  return [b.finish()]
 }
-export function createPlants(root){
+// The same tree skeleton supplies all three LODs. The final LOD retains
+// a tapered trunk rather than a suspended fan of leaves. Forms describe
+// guilds from the park surveys and are not labelled individual specimens.
+function centralCrown(k,variant,lod){
+ const leaf=new Branches(),wood=new Branches();
+ const broad=k<2,pine=k===3,hemlock=k===5,spruce=k===4,leader=k===2;
+ const far=lod===2,near=lod===0,detail=near&&!mobile;
+ const r=rand(51839+k*43197+variant*617),face=r()*turn;
+ const top=[11.4,14.2,18,14.9,19,16.8,16][k];
+ const lean=[1.2,1.02,.41,1.42,.28,.84,.39][k]*(.67+.38*r());
+ const angle=t=>face+.31*sin(t*4.71);
+ const stem=t=>polar(angle(t),lean*t*t,top*t).add(polar(face+1.02,hemlock?.93*(max(0,t-.84)/.16)**2:.113*sin(8*t),0));
+ const bark=t=>[.28,.34,.34,.31,.29,.29,.27][k]*(1-.946*t+.53*max(0,1-11*t));
+ const knots=near?[-.116,0,.032,.083,.14,.22,.32,.43,.55,.68,.79,.87,.93,.98,1]:far?[-.13,.73]:[-.12,0,.24,.52,.79,1];
+ for(let j=1;j<knots.length;j++){
+  const a=knots[j-1],b=knots[j];
+  wood.limb(stem(a),stem(b),bark(a),bark(b),.59+.41*b,far?3:near?10:5)
+ }
+ if(near)for(let i=0;i<7;i++){
+  const a=face+i*2.399,b=polar(a,.37+.07*sin(a*11),.057);
+  wood.limb(stem(.072),b,.187,.121,.62,6);
+  wood.limb(b,polar(a+.13,.84+.32*sin(4*a),-.71),.121,.029,.52,5)
+ }
+ const levels=broad?13:pine?11:13,arms=broad?1:pine?2:4;
+ const start=[.097,.219,.19,.384,.174,.199,.125][k];
+ for(let i=0;i<levels;i++)for(let j=0;j<arms;j++){
+  const f=i/(levels-1),a=face+2.399*i+j*turn/arms+.33*r();
+  const t=start+(.894-start)*f+.032*r();
+  const h=stem(t),droop=hemlock?1.37:spruce?.91:leader?.51:.12;
+  const exposure=(.82+.32*r())*(1+(hemlock||pine?.19:.078)*cos(a-face));
+  const span=exposure*(broad?2.26+1.67*sin(.63+2.62*f):pine?3.06-.87*f:3.79*(1-.808*f));
+  const rise=broad?1.15+1.47*r():pine?.54+.89*r():.067+.36*f-(.17+.46*r())*droop;
+  const split=a+.32*(r()-.5),A=h.clone().add(polar(a,.52*span,.41*rise-(pine?.52:broad?-.18:.21)));
+  const B=h.clone().add(polar(split,span,rise)),R=(broad?.144:pine?.105:.073)*(1-.69*f);
+  const light=.67+.35*f+.17*r(),tile=broad?k:pine?3:leader?2:4;
+  if(far&&!broad&&((i%2===1&&i<levels-2)||j>1))continue;
+  if(far&&broad&&i%5===1)continue;
+  if(near){
+   wood.limb(h,A,R,.61*R,light*.85,detail?6:4);
+   wood.limb(A,B,.64*R,.013,light*.96,4)
+  }else if(!far)wood.limb(h,B,R,.021,light*.88,3);
+  if(!near){
+   const wide=(broad?4.84:pine?2.71:span*1.41+.46)*(far?1.32:1);
+   leaf.fan(tile,h,polar(a,span*1.21,rise+.59),a,wide,light,.28,.035*h.y,.28);
+   leaf.fan(tile,A,polar(split,.71*span,rise*.58+(broad?1.79:pine?1.31:-droop)),split,wide,light,.41,.035*A.y,.36);
+   if(!far&&(broad||pine)){
+    for(let side of [-1,1])leaf.fan(tile,A,polar(split+side*.91,.71*span,1.54),split+side*.91,3.84,light,.23,.035*A.y,.31)
+   }
+   continue
+  }
+  // Separate detail stream so the trunk, arm azimuth and reach survive
+  // a change in graphics preset and projected size.
+  const q=rand(99713+i*971+j*4109+k*5547+variant*391);
+  if(broad||pine){
+   if(broad)leaf.fan(tile,h,polar(a,span*1.16,rise+.67),a,3.74,light*.81,.63,.035*h.y,.37);
+   const count=detail?(broad?5:4):3;
+   for(let twig=0;twig<count;twig++){
+    const dir=a+2.399*twig+.41*q(),base=twig===0?A:B;
+    const C=base.clone().add(polar(dir,.54+.76*q(),pine?.55+.64*q():.69+1.14*q()));
+    wood.limb(base,C,.038,.007,light,4);
+    const blades=detail?(broad?5:4):3;
+    for(let l=0;l<blades;l++){
+     const b=dir+2.4*l,u=l===0?base:C;
+     const up=l===0?.16:l===1&&broad?-.69:.61+1.13*q();
+     const n=(pine?.72:.96)+.85*q();
+     leaf.fan(tile,u,polar(b,n,up),b,(pine?1.69:2.52)+.62*q(),light*(.86+.29*q()),.18+.19*q(),.035*u.y,.36)
+    }
+   }
+  }else{
+   leaf.fan(tile,h,polar(a,span*1.09,rise+.28),a,.72*span+.67,light,.21,.035*h.y,.33);
+   for(const side of [-1,1])for(let n=0;n<(detail?3:2);n++){
+    const src=A.clone().lerp(B,.42*n),dir=split+side*(.68+.48*q());
+    const len=(.39+.26*q())*span+.36,dy=(.19+.31*q())*f-.43*droop;
+    leaf.fan(tile,src,polar(dir,len,dy),dir,.83+.32*span,light,.2,.035*src.y,.33);
+    if(detail||n===0){
+     const root=src.clone().add(polar(dir,.52*len,.47*dy));
+     leaf.fan(tile,root,polar(dir+.32,.33*len,-droop*(.47+.66*q())),dir+.32,.68+.23*span,.87*light,.067,.035*root.y,.33)
+    }
+   }
+  }
+ }
+ for(let i=0;i<(far?3:7);i++){
+  const a=face+i*2.39,b=stem(.915);
+  leaf.fan(broad?k:pine?3:leader?2:4,b,polar(a,broad?1.39:pine?1.13:.45,hemlock?1.52-.13*i:1.87-.079*i),a,broad?2.69:1.44,1.18,.12,.035*b.y,.35)
+ }
+ return [leaf.finish(),wood.finish()]
+}
+
+// Small discontinuous turf patches and bent shoots on occupied edges.
+// The shoots have dispersed bases; no single rosette tiled on the verge.
+function margin(){
+ const herb=new Branches(),r=rand(997621);
+ for(let i=0;i<(mobile?9:14);i++){
+  const a=i*2.399+.24*r(),d=.08+.69*r(),dir=a+2.22*r();
+  const A=polar(a,d,-.164),h=(.53+.49*r())*(1-.34*d);
+  herb.fan(i%5===0?7:6,A,polar(dir,.23+.24*r(),h),dir,.58+.45*r(),.79+.32*r(),.12,.023,.39)
+ }
+ return [herb.finish()]
+}
+
+// Dense, irregular plagiotropic sprays and a fluted bole for the
+// mid-altitude hinoki/red-cypress guild. These are original forms, not
+// measured trunks transplanted from inside the recreation area.
+function cloudCypress(v,level){
+ const leaf=new Branches(),bark=new Branches(),r=rand(781173+697*v),a0=r()*turn;
+ const near=level===0,far=level===2,full=near&&!mobile;
+ const stem=t=>polar(a0,.34*t*t+.16*sin(5*t),19.1*t);
+ const sides=far?3:near?11:5;
+ const rings=far?[-.1,.86]:near?[-.10,0,.026,.072,.146,.235,.37,.51,.64,.738,.837,.91,.963,1]:[-.10,.12,.47,.74,1];
+ for(let j=0;j<rings.length;j++){
+  const f=rings[j],h=max(0,f),butt=Math.exp(-h*19),C=stem(f);
+  for(let i=0;i<=sides;i++){
+   const a=i*turn/sides,flute=sin(a*5+h*3.66)+.27*cos(a*8+h*1.33);
+   const rad=.018+.369*(1-h)*(.99+.085*flute+butt*(.64+.44*flute));
+   bark.vertex(C.clone().add(polar(a,rad,0)),polar(a+.11*flute,.97,.12+.14*butt).normalize(),0,.035*C.y,.65+.31*h+.087*flute);
+   const id=bark.C.length-3;
+   bark.C[id]*=1.08;bark.C[id+1]*=.87;bark.C[id+2]*=.72;
+   if(i&&j){
+    const m=j*(sides+1)+i;
+    bark.I.push(m-sides-2,m-sides-1,m-1,m-sides-1,m,m-1)
+   }
+  }
+ }
+ if(near)for(let i=0;i<8;i++){
+  const a=a0+i*2.399;
+  bark.limb(stem(.069),polar(a,.66,.044),.24,.155,.58,6);
+  bark.limb(polar(a,.66,.044),polar(a+.25,1.03,-.65),.156,.04,.57,5)
+ }
+ for(let i=0;i<15;i++){
+  const f=i/15,t=.21+.727*f;
+  for(let j=0;j<3;j++){
+   const a=a0+2.399*i+j*turn/3+.32*r();
+   const len=(2.56+1.1*sin(2.62*f+.11)-2.24*f)*(.78+.36*r())*(1+.11*cos(a-a0));
+   const rise=.43*f-.39+.43*r(),A=stem(t+.036*r());
+   const B=A.clone().add(polar(a-.071,.53*len,.34*rise-.1));
+   const C=A.clone().add(polar(a+.044,len,rise));
+   if(far&&(j===2||i%2===1))continue;
+   if(near){
+    bark.limb(A,B,.074-.04*f,.042-.02*f,.82,4);
+    bark.limb(B,C,.043-.02*f,.014,.91,4)
+   }else if(!far)bark.limb(A,C,.064-.035*f,.016,.81,3);
+   const intensity=.65+.48*f+.053*cos(i);
+   leaf.fan(2,A,polar(a,1.17*len,rise+.33),a,.82+len*(far?1.46:near?.77:1.02),intensity,.11,.035*A.y,.26);
+   if(far)continue;
+   for(let side of [-1,1]){
+    const dir=a+side*.82,project=polar(dir,.68*len+.15,rise+.1);
+    leaf.fan(2,B,project,dir,1.22+.31*len,intensity,.19,.035*B.y,.33);
+    if(near){
+     const y=B.clone().lerp(C,.72).add(polar(dir,.21*len,0));
+     leaf.fan(2,y,polar(dir+.11,.39*len+.27,-.57+.21*f),dir+.11,.89+.28*len,.92*intensity,.093,.035*y.y,.39);
+     if(full)leaf.fan(2,y,polar(dir-.41,.42*len,.78-.21*f),dir-.41,1.23+.12*len,1.08*intensity,.11,.035*y.y,.37);
+    }
+   }
+  }
+ }
+ for(let k=0;k<(far?3:7);k++)leaf.fan(2,stem(.91),polar(a0+k*2.39,.68,2.05-.13*k),a0+k*2.39,1.41,1.13,.24,.51,.37);
+ return [leaf.finish(),bark.finish()]
+}
+
+export function createPlants(root,central=false,tataka=false){
  const viewer={value:new T.Vector2()},band={value:new T.Vector3()};
  const mat=palette(viewer,band),all=[];
  const plus=(name,forms,n,k)=>{
   const near=k===0;
-  const slot=pool(root,mat,'立霧溪・'+name,forms,n,near?0:3);
+  const slot=pool(root,mat,(tataka?'新中橫・':'立霧溪・')+name,forms,n,near?0:3);
   let H=0,R=0;
   for(const geo of forms){
    geo.computeBoundingBox();
@@ -386,6 +545,11 @@ export function createPlants(root){
  };
  let ab=0;
  const {tree,lower}=dandagrove({Branches,polar,mobile,plus:(name,forms,n,k)=>{
+  if(central&&ab<12){
+   const v=ab++,f=v>>1;
+   if(tataka&&f===2)return plus('阿里山檜木型鱗葉冠'+(v%2?'乙':'甲'),cloudCypress(v%2,0),n,k);
+   return plus(['櫟型分枝冠','闊葉展冠','杉形針葉冠','二葉松型傘冠','雲杉型層枝','鐵杉型垂梢'][f]+(v%2?'乙':'甲'),centralCrown(f,v%2,0),n,k)
+  }
   if(ab<4){
    const v=ab++;
    return plus((v<2?'太魯閣硬葉型':'低地闊葉展冠型')+(v%2?'乙':'甲'),valley(v>>1,v%2),n,k)
@@ -393,10 +557,10 @@ export function createPlants(root){
   return plus(name,forms,n,k)
  }});
  tree.push([0,1].map(v=>plus('臺灣冷杉型輪生枝冠'+(v?'乙':'甲'),fir(v),52,0)));
- lower.push(plus('玉山箭竹型叢',alpine(0),1690,3),plus('高山伏生灌草',alpine(1),356,3),plus('溪谷羽葉叢',alpine(2),306,3),plus('林緣低草叢',understory(),1353,3),plus('高山箭竹連片草甸',meadow(),5700,3));
+ lower.push(plus('玉山箭竹型叢',alpine(0),1690,3),plus('高山伏生灌草',alpine(1),356,3),plus('溪谷羽葉叢',alpine(2),306,3),plus('林緣低草叢',central?margin():understory(),1353,3),plus('高山箭竹連片草甸',meadow(),5700,3));
  const mid=[],far=[];
  for(let i=0;i<tree.length;i++)for(let level=1;level<=2;level++){
-  const group=level===1?mid:far,forms=silhouette(i,i%2,level===2);
+  const group=level===1?mid:far,forms=tataka&&i===2?cloudCypress(0,level):central&&i<6?centralCrown(i,0,level):silhouette(i,i%2,level===2,central);
   const slot=pool(root,mat,'山地林分・'+level+'・'+i,forms,level===1?431:3184,level);
   const leaves=forms[0];leaves.computeBoundingBox();slot.H=leaves.boundingBox.max.y;
   let R=0;const P=leaves.attributes.position;
